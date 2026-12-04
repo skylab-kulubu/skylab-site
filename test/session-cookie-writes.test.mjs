@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+
+import { createCmsAuthOptions } from "@skylab-kulubu/inscribed-auth/server";
 import { decode, encode } from "next-auth/jwt";
+import KeycloakProviderModule from "next-auth/providers/keycloak";
 
 import {
   isDocumentRequest,
   joinSession,
   keptSetCookies,
+  quietSessionWrites,
 } from "../src/lib/session-cookie-writes.ts";
 
 const NAME = "__Secure-next-auth.session-token";
@@ -42,10 +48,12 @@ function chunks(value) {
 
 const setCookies = (cookies, attrs = ATTRS) => cookies.map((c) => `${c.name}=${c.value}; ${attrs}`);
 
-test("a page the person opens counts as a document, a fetch does not", () => {
-  assert.equal(isDocumentRequest(new Headers()), true);
+test("a page the person opens counts as a document; a fetch, a prefetch and no Fetch Metadata do not", () => {
   assert.equal(isDocumentRequest(new Headers({ "sec-fetch-dest": "document" })), true);
+  assert.equal(isDocumentRequest(new Headers()), false);
   assert.equal(isDocumentRequest(new Headers({ "sec-fetch-dest": "empty" })), false);
+  assert.equal(isDocumentRequest(new Headers({ "sec-fetch-dest": "document", "sec-purpose": "prefetch;prerender" })), false);
+  assert.equal(isDocumentRequest(new Headers({ "sec-fetch-dest": "document", purpose: "prefetch" })), false);
 });
 
 test("chunks are put back together in order", () => {
@@ -115,4 +123,66 @@ test("the same session in fewer chunks drops the new chunks and the clear of the
     ...setCookies(request.slice(fewer.length).map((c) => ({ name: c.name, value: "" })), CLEARED),
   ];
   assert.deepEqual(await keptSetCookies(written, NAME, request, read), []);
+});
+
+// The real NextAuth v4 GET handler, as the route's handler runs it (next-auth/next/index.js):
+// AuthHandler with inscribed-auth's options, turned into a Response by toResponse.
+const require = createRequire(import.meta.url);
+const nextAuthRoot = dirname(dirname(require.resolve("next-auth/jwt"))); // its exports list neither core nor next/utils
+const { AuthHandler } = require(join(nextAuthRoot, "core/index.js"));
+const { toResponse } = require(join(nextAuthRoot, "next/utils.js"));
+const KeycloakProvider = KeycloakProviderModule.default ?? KeycloakProviderModule;
+
+process.env.NEXTAUTH_URL = "https://site.test";
+delete process.env.KEYCLOAK_ISSUER; // the refresh fails at once, without the network
+const options = createCmsAuthOptions({
+  provider: KeycloakProvider({ clientId: "c", clientSecret: "s", issuer: "https://kc.test/realms/x" }),
+});
+options.secret = SECRET;
+
+async function sessionGet(cookies, headers) {
+  const answer = await AuthHandler({
+    req: { method: "GET", action: "session", cookies: Object.fromEntries(cookies.map((c) => [c.name, c.value])), headers: { host: "site.test" }, query: {}, body: {} },
+    options,
+  });
+  return quietSessionWrites(new Headers(headers), cookies, toResponse(answer), read);
+}
+
+const sessionWrites = (response) =>
+  response.headers.getSetCookie().map((line) => line.split("=")[0]).filter((name) => name.startsWith(NAME));
+
+const live = (fields = {}) => ({ ...session("at-1"), accessTokenExpires: Date.now() + 3600_000, ...fields });
+
+test("route: a background session GET does not write an unchanged split session", async () => {
+  const cookies = chunks(await jwt(live()));
+  const response = await sessionGet(cookies, { "sec-fetch-dest": "empty" });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).accessToken, "at-1");
+  assert.deepEqual(sessionWrites(response), []);
+});
+
+test("route: a page the person opens still writes it", async () => {
+  const cookies = chunks(await jwt(live()));
+  const response = await sessionGet(cookies, { "sec-fetch-dest": "document" });
+  assert.deepEqual(sessionWrites(response), cookies.map((c) => c.name));
+});
+
+test("route: without Fetch Metadata the unchanged session is not written", async () => {
+  const response = await sessionGet(chunks(await jwt(live())), {});
+  assert.deepEqual(sessionWrites(response), []);
+});
+
+test("route: a refused refresh is written", async () => {
+  // The access token has expired; the refresh goes to an unreachable Keycloak and is refused.
+  const cookies = chunks(await jwt(live({ accessTokenExpires: Date.now() - 1000 })));
+  const response = await sessionGet(cookies, { "sec-fetch-dest": "empty" });
+  assert.equal((await response.json()).error, "RefreshAccessTokenError");
+  assert.deepEqual(sessionWrites(response), cookies.map((c) => c.name));
+});
+
+test("route: an unreadable session cookie is cleared as before", async () => {
+  const response = await sessionGet([{ name: NAME, value: "not-a-jwe" }], { "sec-fetch-dest": "empty" });
+  const lines = response.headers.getSetCookie().filter((line) => line.startsWith(NAME));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /Max-Age=0/);
 });

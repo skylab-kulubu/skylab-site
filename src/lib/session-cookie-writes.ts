@@ -23,11 +23,15 @@ export type SessionFingerprint = Readonly<{ accessToken?: unknown; refreshToken?
 
 export type Cookie = Readonly<{ name: string; value: string }>;
 
-/** Whether the request is a page the person opens (a document), not a background fetch. */
+/**
+ * Whether the request is a page the person opens: a document that is not a
+ * prefetch. Without Fetch Metadata (Sec-Fetch-Dest) it counts as a
+ * background request: the safe side, it writes the session only when it changed.
+ */
 export function isDocumentRequest(headers: Headers): boolean {
-  // Without Fetch Metadata (an old browser, a script) the request counts as a page: nothing changes for it.
-  const dest = headers.get("sec-fetch-dest");
-  return dest === null || dest === "document";
+  if (headers.get("sec-fetch-dest") !== "document") return false;
+  const purpose = `${headers.get("sec-purpose") ?? ""} ${headers.get("purpose") ?? ""}`.toLowerCase();
+  return !purpose.includes("prefetch");
 }
 
 /** A Set-Cookie line's cookie name and value. */
@@ -75,4 +79,31 @@ export async function keptSetCookies(
   if (!was || !is) return [...lines];
   const same = was.accessToken === is.accessToken && was.refreshToken === is.refreshToken && was.error === is.error;
   return same ? lines.filter((line) => !session.includes(line)) : [...lines];
+}
+
+// NextAuth's session cookie: __Secure- in front on https.
+const SESSION_COOKIES = ["__Secure-next-auth.session-token", "next-auth.session-token"];
+
+/**
+ * The answer of NextAuth's GET handler as the browser gets it: for a
+ * request that is not a page the person opens, without the session writes
+ * that carry the same session as the request's cookies.
+ */
+export async function quietSessionWrites(
+  requestHeaders: Headers,
+  requestCookies: readonly Cookie[],
+  response: Response,
+  read: (value: string) => Promise<SessionFingerprint | null>,
+): Promise<Response> {
+  if (isDocumentRequest(requestHeaders)) return response;
+  const lines = response.headers.getSetCookie();
+  const written = lines.map((line) => parseSetCookie(line).name);
+  const name = SESSION_COOKIES.find((cookie) => written.some((n) => n === cookie || n.startsWith(`${cookie}.`)));
+  if (!name) return response;
+  const kept = await keptSetCookies(lines, name, requestCookies, read);
+  if (kept.length === lines.length) return response;
+  const headers = new Headers(response.headers);
+  headers.delete("set-cookie");
+  for (const line of kept) headers.append("set-cookie", line);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

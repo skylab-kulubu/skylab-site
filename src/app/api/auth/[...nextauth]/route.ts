@@ -2,12 +2,9 @@ import NextAuth from "next-auth";
 import { decode } from "next-auth/jwt";
 import type { NextRequest } from "next/server";
 import { authOptions } from "@/lib/auth";
-import { isDocumentRequest, keptSetCookies, parseSetCookie, type SessionFingerprint } from "@/lib/session-cookie-writes";
+import { quietSessionWrites, type SessionFingerprint } from "@/lib/session-cookie-writes";
 
 const handler = NextAuth(authOptions);
-
-// NextAuth's session cookie: __Secure- in front on https.
-const SESSION_COOKIES = ["__Secure-next-auth.session-token", "next-auth.session-token"];
 
 /** The session a session cookie's value holds, as much of it as tells two apart; null when it cannot be read. */
 async function readSession(value: string): Promise<SessionFingerprint | null> {
@@ -27,17 +24,7 @@ async function readSession(value: string): Promise<SessionFingerprint | null> {
  */
 async function GET(request: NextRequest, context: { params: Promise<{ nextauth: string[] }> }): Promise<Response> {
   const response: Response = await handler(request, context);
-  if (isDocumentRequest(request.headers)) return response;
-  const lines = response.headers.getSetCookie();
-  const written = lines.map((line) => parseSetCookie(line).name);
-  const name = SESSION_COOKIES.find((cookie) => written.some((n) => n === cookie || n.startsWith(`${cookie}.`)));
-  if (!name) return response;
-  const kept = await keptSetCookies(lines, name, request.cookies.getAll(), readSession);
-  if (kept.length === lines.length) return response;
-  const headers = new Headers(response.headers);
-  headers.delete("set-cookie");
-  for (const line of kept) headers.append("set-cookie", line);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return quietSessionWrites(request.headers, request.cookies.getAll(), response, readSession);
 }
 
 export { GET, handler as POST };
