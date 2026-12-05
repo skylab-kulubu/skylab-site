@@ -16,6 +16,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
 import type { RGB } from "@/lib/data/types";
+import { boardCardView, type BoardPerson } from "@/lib/core-public";
 
 const boardMemberSchema = {
   id: { blockType: "ShortText" as const, defaultValue: "" },
@@ -39,7 +40,18 @@ const getImgSrc = (image: any) => {
   return typeof image === "string" ? image : image.src || "";
 };
 
-export default function BoardSection() {
+export default function BoardSection({
+  management = null,
+  supervision = null,
+}: {
+  /**
+   * The Board's (YK) and the Supervisory Board's (DK) people as core's public rosters show
+   * them; null when core lists none. A card shows its photo and links only for a person
+   * listed in full, so an objection to the team pages reaches the site too.
+   */
+  management?: BoardPerson[] | null;
+  supervision?: BoardPerson[] | null;
+}) {
   const { isAdmin, setActiveBlock } = useCmsContext();
   const [isMounted, setIsMounted] = useState(false);
   const [selectedBoard, setSelectedBoard] = useState<
@@ -80,17 +92,22 @@ export default function BoardSection() {
       (member) =>
         `${member.id || member.name}:${getImgSrc(member.image) || ""}`,
     )
+    .concat(JSON.stringify([management, supervision]))
     .join("|");
 
   useEffect(() => {
     let isActive = true;
     const loadColors = async () => {
       const newColors: Record<string, RGB> = {};
-      const allMembers = [...managementList, ...supervisionList];
+      // A photo the card does not show is not loaded for its colour either
+      const allMembers = [
+        ...managementList.map((member) => ({ member, people: management })),
+        ...supervisionList.map((member) => ({ member, people: supervision })),
+      ];
       await Promise.all(
-        allMembers.map(async (member) => {
+        allMembers.map(async ({ member, people }) => {
           const key = member.id || member.name;
-          const imgSrc = getImgSrc(member.image);
+          const imgSrc = boardCardView(member.name, people).full ? getImgSrc(member.image) : "";
           if (!imgSrc) {
             newColors[key] = { r: 139, g: 92, b: 246 };
             return;
@@ -345,6 +362,8 @@ export default function BoardSection() {
                 defaultValue={[]}
               >
                 {(member, index) => {
+                  // The photo and the links only for whom core's roster shows in full
+                  const view = boardCardView(member.name, management);
                   const socialLinks = [
                     { icon: Linkedin, url: member.linkedin, label: "LinkedIn" },
                     { icon: Github, url: member.github, label: "GitHub" },
@@ -354,7 +373,7 @@ export default function BoardSection() {
                       url: member.instagram,
                       label: "Instagram",
                     },
-                  ].filter((link) => link.url);
+                  ].filter((link) => view.full && link.url);
 
                   const color = boardColors[member.id || member.name] || {
                     r: 139,
@@ -396,7 +415,12 @@ export default function BoardSection() {
 
                         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none z-20 bg-linear-to-br from-purple-500/10 to-transparent" />
 
-                        {getImgSrc(member.image) ? (
+                        {isAdmin && !view.full ? (
+                          <span className="absolute top-4 left-4 z-40 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white/80">
+                            {view.listed ? "Ziyaretçiye yalnız ad" : "Core listesinde yok: yalnız ad"}
+                          </span>
+                        ) : null}
+                        {view.full && getImgSrc(member.image) ? (
                           <Image
                             src={getImgSrc(member.image)}
                             loading="lazy"
@@ -480,6 +504,8 @@ export default function BoardSection() {
                 defaultValue={[]}
               >
                 {(member, index) => {
+                  // The photo and the links only for whom core's roster shows in full
+                  const view = boardCardView(member.name, supervision);
                   const socialLinks = [
                     { icon: Linkedin, url: member.linkedin, label: "LinkedIn" },
                     { icon: Github, url: member.github, label: "GitHub" },
@@ -489,7 +515,7 @@ export default function BoardSection() {
                       url: member.instagram,
                       label: "Instagram",
                     },
-                  ].filter((link) => link.url);
+                  ].filter((link) => view.full && link.url);
 
                   const color = boardColors[member.id || member.name] || {
                     r: 139,
@@ -531,7 +557,12 @@ export default function BoardSection() {
 
                         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none z-20 bg-linear-to-br from-purple-500/10 to-transparent" />
 
-                        {getImgSrc(member.image) ? (
+                        {isAdmin && !view.full ? (
+                          <span className="absolute top-4 left-4 z-40 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white/80">
+                            {view.listed ? "Ziyaretçiye yalnız ad" : "Core listesinde yok: yalnız ad"}
+                          </span>
+                        ) : null}
+                        {view.full && getImgSrc(member.image) ? (
                           <Image
                             src={getImgSrc(member.image)}
                             loading="lazy"
