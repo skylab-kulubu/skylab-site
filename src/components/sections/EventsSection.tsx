@@ -17,6 +17,8 @@ import { SectionDivider } from "@/components/ui/SectionDivider";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
 import type { RGB } from "@/lib/data/types";
+import type { PastEvent } from "@/lib/core-public";
+import { PastEvents } from "./PastEvents";
 
 const defaultEvents: any[] = [];
 
@@ -200,7 +202,15 @@ function FeaturedEventSpotlight({
   );
 }
 
-export default function EventsSection() {
+export default function EventsSection({
+  pastEvents = [],
+  calendar,
+}: {
+  /** The newest ended Events, from core. */
+  pastEvents?: PastEvent[];
+  /** core's calendar feed: webcal:// to subscribe, https:// for the file. */
+  calendar?: { subscribe: string; file: string };
+}) {
   const { isAdmin, setActiveBlock } = useCmsContext();
   const [isMounted, setIsMounted] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -658,6 +668,10 @@ export default function EventsSection() {
             </EditableList>
           </div>
         </div>
+
+        {calendar ? (
+          <PastEvents events={pastEvents} calendar={calendar} isVisible={showAnimations} />
+        ) : null}
 
         <SectionDivider
           isVisible={showAnimations}

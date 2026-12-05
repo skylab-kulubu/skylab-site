@@ -62,6 +62,16 @@ NEXTAUTH_SECRET=
 
 Without `CMS_URL` the server reads the sandbox CMS directly, which is enough for the public pages. The sandbox `frontend-main` client does not accept a localhost redirect URI, so the editor is tried on https://sandbox.yildizskylab.com. The deployed values come from the image build (`.github/workflows/ghcr.yml`) and Dokploy.
 
+## Home page: what comes from core
+
+The home page's server reads core without a sign-in (`src/lib/core-public.ts`; core-backend `docs/team-page-consent.md`, `docs/public-events.md`), from `CORE_API_ORIGIN` (the image's `API_BASE_URL`):
+
+- **Teams:** each Ar-Ge team's leaders and member count from `GET /v1/teams/{CODE}/members` (`/leaders` for a team that lists only its leaders). A member who objects to the team pages (Account Center › Ekip sayfaları) is not in it, so not on the site either.
+- **Board (Yönetim / Denetim):** the cards' names and duties stay the CMS's; a card shows its photo and links only for a person core's `GET /v1/teams/YK/members` (and `DK`) lists in full. A Board member who objects is on the YK roster by name alone, so the card keeps its name and duty only; so does any card core does not list in full, and every card while core cannot be read or does not list the board (DK is not listed today). Editors see which cards show their name alone.
+- **Past Events:** `GET /v1/events?period=past&limit=6`, under Etkinliklerimiz, with the calendar feed `/v1/public/events.ics` (webcal:// to subscribe, the file over https).
+
+Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 4 seconds.
+
 ## Door check-in (`/kapi/[sessionId]`)
 
 A guest without an account checks in to an event Session at the door. The door screen shows a QR that core signs and replaces every 15 seconds; it opens `/kapi/<sessionId>?dq=<token>`. The page asks for the e-mail of the guest's registration and posts `{email, doorToken}` from the browser to core's `POST /v1/sessions/{sessionId}/check-in/guest` (contract: core-backend `docs/guest-self-check-in.md`).

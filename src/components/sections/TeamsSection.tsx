@@ -9,6 +9,8 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
 import TeamsCollection from "./teams/TeamsCollection";
+import { teamCode } from "./teams/fromCollection";
+import type { TeamPeople } from "@/lib/core-public";
 import { extractDominantColor } from "@/lib/color-extractor";
 import type { RGB } from "@/lib/data/types";
 
@@ -144,15 +146,46 @@ function TeamLogoButton({
   );
 }
 
-export default function TeamsSection() {
+export default function TeamsSection({
+  people = {},
+}: {
+  /** Each team's leaders and member count from core's public roster, by code. */
+  people?: Record<string, TeamPeople>;
+}) {
   return (
     <TeamsCollection>
-      {(argeTeams: any[]) => <TeamsSectionInner argeTeams={argeTeams} />}
+      {(argeTeams: any[]) => <TeamsSectionInner argeTeams={argeTeams} people={people} />}
     </TeamsCollection>
   );
 }
 
-function TeamsSectionInner({ argeTeams }: { argeTeams: any[] }) {
+/** "Lider: Ada Lovelace, Grace Hopper · 24 üye": who leads the team and how many are in it. */
+function TeamPeopleLine({ people }: { people?: TeamPeople }) {
+  if (!people || (people.count === null && people.leaders.length === 0)) return null;
+  const parts: string[] = [];
+  if (people.leaders.length) {
+    parts.push(
+      `${people.leaders.length > 1 ? "Liderler" : "Lider"}: ${people.leaders
+        .map((leader) => leader.name)
+        .join(", ")}`,
+    );
+  }
+  if (people.count) parts.push(`${people.count} üye`);
+  if (!parts.length) return null;
+  return (
+    <p className="mt-4 text-sm md:text-base text-white/60" data-testid="team-people">
+      {parts.join(" · ")}
+    </p>
+  );
+}
+
+function TeamsSectionInner({
+  argeTeams,
+  people,
+}: {
+  argeTeams: any[];
+  people: Record<string, TeamPeople>;
+}) {
   const [isMounted, setIsMounted] = useState(false);
   const [hoveredTeam, setHoveredTeam] = useState<string | null>(null);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -622,6 +655,9 @@ function TeamsSectionInner({ argeTeams }: { argeTeams: any[] }) {
                     __html: selectedTeam ? selectedTeam.description : "",
                   }}
                 />
+                {selectedTeam && isArgeSelected ? (
+                  <TeamPeopleLine people={people[teamCode(selectedTeam.slug ?? selectedTeam.id)]} />
+                ) : null}
                 <div className="hidden md:flex mt-5 lg:mt-6 md:justify-start lg:justify-end">
                   <div
                     className="h-0.5 bg-linear-to-r from-transparent via-purple-400/60 to-transparent rounded-full transition-all duration-700"

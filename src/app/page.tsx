@@ -10,10 +10,33 @@ import IntroductionSection from "../components/sections/IntroductionSection";
 import FeaturesSection from "../components/sections/FeaturesSection";
 import Universe from "../components/ui/Universe";
 import { ScrollReveal } from "../components/ui/ScrollReveal";
+import {
+  boardPeople,
+  calendarUrls,
+  coreOrigin,
+  readPastEvents,
+  readRoster,
+  teamPeople,
+  type TeamPeople,
+} from "@/lib/core-public";
+import { TEAM_CODES } from "../components/sections/teams/fromCollection";
 
 export const dynamic = "force-dynamic";
 
-export default function Home() {
+export default async function Home() {
+  // People come from core's public rosters, so a member's objection to the team pages
+  // reaches the site too (core-backend docs/team-page-consent.md)
+  const origin = coreOrigin(process.env.CORE_API_ORIGIN);
+  const [yk, dk, pastEvents, ...teamRosters] = await Promise.all([
+    readRoster(origin, "YK"),
+    readRoster(origin, "DK"),
+    readPastEvents(origin),
+    ...TEAM_CODES.map((code) => readRoster(origin, code)),
+  ]);
+  const teams: Record<string, TeamPeople> = Object.fromEntries(
+    TEAM_CODES.map((code, index) => [code, teamPeople(teamRosters[index])]),
+  );
+
   return (
     <>
       <Universe
@@ -51,9 +74,12 @@ export default function Home() {
                 <div className="max-w-7xl mx-auto">
                   <IntroductionSection />
                   <FeaturesSection />
-                  <TeamsSection />
-                  <BoardSection />
-                  <EventsSection />
+                  <TeamsSection people={teams} />
+                  <BoardSection
+                    management={boardPeople(yk)}
+                    supervision={boardPeople(dk)}
+                  />
+                  <EventsSection pastEvents={pastEvents} calendar={calendarUrls(origin)} />
                   <SitesSection />
                 </div>
               </div>
