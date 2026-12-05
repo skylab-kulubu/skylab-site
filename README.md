@@ -70,7 +70,7 @@ The home page's server reads core without a sign-in (`src/lib/core-public.ts`; c
 - **Board (Yönetim / Denetim):** the cards' names and duties stay the CMS's; a card shows its photo and links only for a person core's `GET /v1/teams/YK/members` (and `DK`) lists in full. A Board member who objects is on the YK roster by name alone, so the card keeps its name and duty only; so does any card core does not list in full, and every card while core cannot be read or does not list the board (DK is not listed today). Editors see which cards show their name alone.
 - **Past Events:** `GET /v1/events?period=past&limit=6`, under Etkinliklerimiz, with the calendar feed `/v1/public/events.ics` (webcal:// to subscribe, the file over https).
 
-Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 4 seconds.
+Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 3 seconds; requests that arrive together share one read.
 
 ## Door check-in (`/kapi/[sessionId]`)
 

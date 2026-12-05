@@ -207,7 +207,7 @@ export default function EventsSection({
   calendar,
 }: {
   /** The newest ended Events, from core. */
-  pastEvents?: PastEvent[];
+  pastEvents?: PastEvent[] | null;
   /** core's calendar feed: webcal:// to subscribe, https:// for the file. */
   calendar?: { subscribe: string; file: string };
 }) {

@@ -54,6 +54,26 @@ test("a Board card shows its photo and links only for whom core lists in full", 
   assert.deepEqual(boardCardView("Ada Lovelace", null), { full: false, listed: false });
 });
 
+test("two people sharing a first and last word never lend one's photo to the other", () => {
+  const people = boardPeople({
+    team: "YK",
+    count: 2,
+    members: [
+      { firstName: "Ahmet Can", lastName: "Yılmaz", linkedin: "https://linkedin.com/in/ac" },
+      // Objects: on the Board's roster by name alone
+      { firstName: "Ahmet", lastName: "Yılmaz" },
+    ],
+  });
+  assert.deepEqual(boardCardView("Ahmet Yılmaz", people), { full: false, listed: true });
+  assert.deepEqual(boardCardView("Ahmet Can Yılmaz", people), { full: true, listed: true });
+  // A card that only matches both by first and last word: in full only if both are
+  assert.deepEqual(boardCardView("Ahmet Mehmet Yılmaz", people), { full: false, listed: true });
+});
+
+test("a team listed by its leaders alone shows no member count", () => {
+  assert.equal(teamPeople({ ...roster, leadersOnly: true }).count, null);
+});
+
 test("a team shows its leaders and how many core lists", () => {
   assert.deepEqual(teamPeople(roster), {
     count: 3,

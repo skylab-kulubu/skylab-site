@@ -27,7 +27,8 @@ export function PastEvents({
   calendar,
   isVisible,
 }: {
-  events: PastEvent[];
+  /** null: core could not be read. */
+  events: PastEvent[] | null;
   calendar: { subscribe: string; file: string };
   isVisible: boolean;
 }) {
@@ -55,7 +56,9 @@ export function PastEvents({
           </a>
         </div>
       </div>
-      {events.length ? (
+      {events === null ? (
+        <p className="text-sm text-white/60">Geçmiş etkinlikler şu an okunamıyor.</p>
+      ) : events.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Geçmiş etkinlikler">
           {events.map((event) => {
             const cancelled = event.status === "cancelled";
