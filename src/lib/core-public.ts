@@ -199,12 +199,12 @@ export function readPastEvents(origin: string, limit = 6): Promise<PastEvent[] |
       );
       if (!Array.isArray(read.body?.items)) return null;
       return read.body!.items.map((event) => ({
-          id: event.id,
-          name: event.name,
-          startDate: event.startDate,
-          endDate: event.endDate,
-          location: event.location,
-          organizerName: event.organizerName,
+        id: event.id,
+        name: event.name,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        location: event.location,
+        organizerName: event.organizerName,
         status: event.status,
         cancelReason: event.cancelReason,
       }));
