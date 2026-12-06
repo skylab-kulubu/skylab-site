@@ -187,13 +187,9 @@ test("the image optimizer loads only from the club's media hosts", () => {
   assert.deepEqual(patterns.sort(), ["https://cdn.yildizskylab.com", "https://sandbox-cdn.yildizskylab.com"]);
 });
 
-test(
-  "no answer names the framework (X-Powered-By)",
-  { todo: "next.config.ts does not set poweredByHeader: false; fixed in its own PR" },
-  () => {
-    assert.match(read("next.config.ts"), /poweredByHeader:\s*false/);
-  },
-);
+test("no answer names the framework (X-Powered-By)", () => {
+  assert.match(read("next.config.ts"), /poweredByHeader:\s*false/);
+});
 
 test("the middleware overwrites any x-pathname a visitor sends", () => {
   const source = read("src/middleware.ts");
