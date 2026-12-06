@@ -15,6 +15,7 @@ import { useCountdown, parseEventDate } from "@/hooks/use-countdown";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { SectionDivider } from "@/components/ui/SectionDivider";
 import { cn } from "@/lib/utils";
+import { richTextHtml } from "@/lib/rich-text";
 import { extractDominantColor } from "@/lib/color-extractor";
 import type { RGB } from "@/lib/data/types";
 import type { PastEvent } from "@/lib/core-public";
@@ -629,7 +630,7 @@ export default function EventsSection({
                         <div
                           className="text-sm md:text-base leading-relaxed mb-4 text-white/70 group-hover:text-white/95 transition-colors duration-300 grow"
                           dangerouslySetInnerHTML={{
-                            __html: event.description,
+                            __html: richTextHtml(event.description),
                           }}
                         />
 
