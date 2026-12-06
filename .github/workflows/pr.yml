@@ -1,9 +1,11 @@
 name: PR
 
-# A pull request's check: the unit tests (node --test) and the site's own build
-# (next build, the same one the image runs). Nothing is pushed, no image is built,
-# no secret is read. The build gets the sandbox's public addresses, as ghcr.yml
-# gives the main image; every page renders per request, so the build calls none.
+# A pull request's checks. `checks`: the unit tests (node --test) and the site's own
+# build (next build, the same one the image runs), with the sandbox's public addresses
+# as ghcr.yml gives the main image; every page renders per request, so the build calls
+# none. `e2e`: the same build against a stand-in core, in Chromium: security headers and
+# accessibility (axe, WCAG 2.2 AA; playwright.config.mjs). Nothing is pushed, no image
+# is built, no secret is read.
 on:
   pull_request:
   workflow_dispatch:
@@ -38,3 +40,38 @@ jobs:
           CMS_URL: https://sandbox-api.yildizskylab.com/api
           NEXT_PUBLIC_FORMS_URL: https://sandbox-forms.yildizskylab.com
         run: npm run build
+
+  e2e:
+    # Playwright installs its browsers' system packages on 24.04 (not on 26.04 yet)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build against the stand-in core
+        env:
+          API_BASE_URL: http://127.0.0.1:48711
+          CMS_URL: http://127.0.0.1:48711/api
+          NEXT_PUBLIC_FORMS_URL: http://127.0.0.1:48711
+        run: npm run build
+      - name: Playwright
+        run: npx playwright test
+      - name: Report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

@@ -1,0 +1,143 @@
+// Accessibility of the built site with axe-core: WCAG 2.0, 2.1 and 2.2 at levels A and AA,
+// in Chromium, on every page a visitor reaches and the states that matter (a wrong serial,
+// a guest with no registration at the door, a cancelled ticket, a 404).
+//
+// One theme: the site has no theme switch and is always dark; the skylcn-ui pages
+// (/kapi, /sertifika, /bilet) fix data-theme="dark" (README, test/skylcn-scope.test.mjs).
+// Pages render with reduced motion, so content that animates in is all on screen when
+// axe reads it.
+//
+// A violation the site cannot fix without a design decision is listed in KNOWN, one entry
+// per page, rule and element, with the reason; anything else fails the test. No rule is
+// switched off for the whole site.
+
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+import { fixtures } from "./fixtures.mjs";
+
+const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** @type {{ page: string, rule: string, target: string, reason: string }[]} */
+const KNOWN = [];
+
+const visible = (locator) => locator.first().waitFor({ state: "visible" });
+
+const PAGES = [
+  {
+    name: "home",
+    path: "/",
+    ready: async (page) => {
+      await visible(page.locator("footer"));
+      // Bring every section into view once, so what reveals itself on scroll is drawn.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight / 2) {
+          window.scrollTo(0, y);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        window.scrollTo(0, 0);
+      });
+    },
+  },
+  {
+    name: "certificate lookup",
+    path: "/sertifika",
+    ready: (page) => visible(page.getByRole("heading", { name: "Sertifika doğrula" })),
+  },
+  {
+    name: "certificate lookup, malformed serial",
+    path: "/sertifika",
+    ready: async (page) => {
+      await page.getByLabel("Sertifika numarası").fill("SKY-26-1001");
+      await page.getByRole("button", { name: "Doğrula" }).click();
+      await visible(page.getByText("Geçerli bir sertifika numarası girin."));
+    },
+  },
+  {
+    name: "valid certificate",
+    path: `/sertifika/${fixtures.certificate.valid}`,
+    ready: (page) => visible(page.getByText("Geçerli sertifika")),
+  },
+  {
+    name: "revoked certificate",
+    path: `/sertifika/${fixtures.certificate.revoked}`,
+    ready: (page) => visible(page.getByText("İptal edilmiş sertifika")),
+  },
+  {
+    name: "unknown certificate",
+    path: `/sertifika/${fixtures.certificate.unknown}`,
+    ready: (page) => visible(page.getByText("Sertifika bulunamadı")),
+  },
+  {
+    name: "ticket at the door (QR side)",
+    path: `/bilet/${fixtures.ticket.atDoor}`,
+    ready: (page) => visible(page.locator('img[alt="Bilet QR kodu"]')),
+  },
+  {
+    name: "ticket before the event (cover side)",
+    path: `/bilet/${fixtures.ticket.later}`,
+    ready: (page) => visible(page.getByText("Örnek Atölye")),
+  },
+  {
+    name: "cancelled ticket",
+    path: `/bilet/${fixtures.ticket.cancelled}`,
+    ready: (page) => visible(page.getByText("Örnek Atölye")),
+  },
+  {
+    name: "unknown ticket",
+    path: `/bilet/${fixtures.ticket.unknown}`,
+    ready: (page) => visible(page.getByText("Bilet bulunamadı")),
+  },
+  {
+    name: "door, e-mail form",
+    path: `/kapi/${fixtures.session}?dq=${fixtures.doorToken}`,
+    ready: (page) => visible(page.getByLabel("E-posta adresiniz")),
+  },
+  {
+    name: "door, no registration for the e-mail",
+    path: `/kapi/${fixtures.session}?dq=${fixtures.doorToken}`,
+    ready: async (page) => {
+      await page.getByLabel("E-posta adresiniz").fill("misafir@gmial.com");
+      await page.getByRole("button", { name: "Girişimi yap" }).click();
+      await visible(page.getByText("Bu e-postayla kayıt yok"));
+    },
+  },
+  {
+    name: "door, opened without the QR",
+    path: `/kapi/${fixtures.session}`,
+    ready: (page) => visible(page.getByText("Kapıdaki QR kodu okutun")),
+  },
+  {
+    name: "404",
+    path: "/boyle-bir-sayfa-yok",
+    ready: (page) => page.waitForLoadState("load"),
+  },
+];
+
+test.use({ reducedMotion: "reduce" });
+
+for (const { name, path, ready } of PAGES) {
+  test(`${name}: no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
+    await page.goto(path);
+    await ready(page);
+
+    const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    const known = KNOWN.filter((entry) => entry.page === name);
+    const unexpected = [];
+    const matched = new Set();
+    for (const violation of results.violations) {
+      for (const node of violation.nodes) {
+        const target = node.target.join(" ");
+        const entry = known.find((k) => k.rule === violation.id && k.target === target);
+        if (entry) matched.add(entry);
+        else unexpected.push(`${violation.id} [${violation.impact}] ${violation.help}\n    ${target}\n    ${node.html.slice(0, 200)}`);
+      }
+    }
+    for (const entry of known.filter((k) => !matched.has(k))) {
+      // Fixed, or the element changed: the entry can go.
+      testInfo.annotations.push({ type: "known violation not seen", description: `${entry.rule} ${entry.target}` });
+    }
+    await testInfo.attach("axe.json", { body: JSON.stringify(results.violations, null, 2), contentType: "application/json" });
+    expect(unexpected, `axe: ${path}\n  ${unexpected.join("\n  ")}`).toEqual([]);
+  });
+}
