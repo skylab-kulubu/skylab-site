@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -23,6 +23,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -30,11 +32,6 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Unit tests
         run: npm test
-      - uses: actions/cache@v4
-        with:
-          path: .next/cache
-          key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: next-${{ hashFiles('package-lock.json') }}-
       - name: Build
         env:
           API_BASE_URL: https://sandbox-api.yildizskylab.com
