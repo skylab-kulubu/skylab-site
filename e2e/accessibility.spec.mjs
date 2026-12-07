@@ -19,52 +19,68 @@ import { fixtures } from "./fixtures.mjs";
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 // Each is the site's look (a colour, a size, the logo's name), so Kaan's to change; the
-// entry goes when he does. `target` is axe's selector, exact, or a RegExp where the build
-// adds a hash (CSS modules).
-/** @type {{ page: string, rule: string, target: string | RegExp, reason: string }[]} */
+// entry goes when he does. An element is named by a piece of its HTML: axe's selector for
+// it changes with the page around it (and CSS modules add a build hash).
+/** @type {{ page: string, rule: string, html: string, reason: string }[]} */
 const KNOWN = [
   {
     page: "home",
     rule: "color-contrast",
-    target: ".text-\\[11px\\]",
+    html: ">Kaydır</span>",
     reason: "the hero's 'Kaydır' hint is white at 30 % on the dark hero",
   },
   {
     page: "home",
     rule: "label-content-name-mismatch",
-    target: 'a[aria-label="SKY LAB ana sayfa"]',
+    html: 'aria-label="SKY LAB ana sayfa"',
     reason: "the logo writes its letters one by one with a spacer, so its text reads 'SKYLAB', not the label's 'SKY LAB'",
   },
   {
     page: "ticket at the door (QR side)",
     rule: "color-contrast",
-    target: /^\.TicketCard_venue__/,
+    html: 'class="TicketCard_venue__',
     reason: "the venue line is white at 82 % over the event's cover",
   },
   {
     page: "ticket at the door (QR side)",
     rule: "color-contrast",
-    target: /^\.TicketCard_code__/,
+    html: 'class="TicketCard_code__',
     reason: "the ticket code under the QR is white at 82 % over the event's cover",
   },
   {
     page: "ticket at the door (QR side)",
     rule: "target-size",
-    target: 'a[rel="noreferrer"]',
+    html: ">PDF’i indir</a>",
     reason: "'PDF’i indir' is a text link under 24 px high",
   },
   {
     page: "ticket at the door (QR side)",
     rule: "target-size",
-    target: 'a[target="_blank"]',
+    html: ">Haritada aç</a>",
     reason: "'Haritada aç' is a text link under 24 px high",
   },
 ];
 
-const matches = (entry, target) =>
-  entry.target instanceof RegExp ? entry.target.test(target) : entry.target === target;
-
 const visible = (locator) => locator.first().waitFor({ state: "visible" });
+
+// Reduced motion does not stop every transition (a reveal on scroll, a fade-in after a
+// state change), and axe reads colours mid-fade as they are at that instant. Before axe
+// reads the page: fonts loaded, every finite transition and animation at its end, the
+// endless ones (a glow, a marquee) paused where they are.
+async function settle(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (let round = 0; round < 3; round += 1) {
+      for (const animation of document.getAnimations()) {
+        const { iterations } = animation.effect?.getComputedTiming() ?? {};
+        if (iterations === Infinity) animation.pause();
+        else animation.finish();
+      }
+      // Finishing one can start another (a reveal's children, a delayed step)
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+  });
+}
 
 const PAGES = [
   {
@@ -163,6 +179,7 @@ for (const { name, path, ready } of PAGES) {
   test(`${name}: no WCAG 2.2 AA violations`, async ({ page }, testInfo) => {
     await page.goto(path);
     await ready(page);
+    await settle(page);
 
     const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
     const known = KNOWN.filter((entry) => entry.page === name);
@@ -171,14 +188,14 @@ for (const { name, path, ready } of PAGES) {
     for (const violation of results.violations) {
       for (const node of violation.nodes) {
         const target = node.target.join(" ");
-        const entry = known.find((k) => k.rule === violation.id && matches(k, target));
+        const entry = known.find((k) => k.rule === violation.id && node.html.includes(k.html));
         if (entry) matched.add(entry);
         else unexpected.push(`${violation.id} [${violation.impact}] ${violation.help}\n    ${target}\n    ${node.html.slice(0, 200)}`);
       }
     }
     for (const entry of known.filter((k) => !matched.has(k))) {
       // Fixed, or the element changed: the entry can go.
-      testInfo.annotations.push({ type: "known violation not seen", description: `${entry.rule} ${entry.target}` });
+      testInfo.annotations.push({ type: "known violation not seen", description: `${entry.rule} ${entry.html}` });
     }
     await testInfo.attach("axe.json", { body: JSON.stringify(results.violations, null, 2), contentType: "application/json" });
     expect(unexpected, `axe: ${path}\n  ${unexpected.join("\n  ")}`).toEqual([]);
