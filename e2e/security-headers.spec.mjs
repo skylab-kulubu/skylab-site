@@ -78,7 +78,8 @@ test("a ticket's key never leaves in a Referer, not even to core", async ({ page
   const qr = page.waitForRequest((r) => r.url().endsWith("/qr.png"));
   await page.goto(`/bilet/${fixtures.ticket.atDoor}`);
   await expect(page.locator('img[alt="Bilet QR kodu"]').first()).toBeVisible();
-  expect((await qr).headers()["referer"]).toBeUndefined();
+  // Chromium reports a referrer it held back as "" here; the stand-in below sees the wire.
+  expect((await qr).headers()["referer"] ?? "").toBe("");
   const seen = await (await request.get(`${CORE}/__e2e/requests`)).json();
   const leaks = seen.filter((entry) => entry.referer?.includes(fixtures.ticket.atDoor));
   expect(leaks).toEqual([]);

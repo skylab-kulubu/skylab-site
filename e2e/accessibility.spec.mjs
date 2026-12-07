@@ -18,8 +18,51 @@ import { fixtures } from "./fixtures.mjs";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-/** @type {{ page: string, rule: string, target: string, reason: string }[]} */
-const KNOWN = [];
+// Each is the site's look (a colour, a size, the logo's name), so Kaan's to change; the
+// entry goes when he does. `target` is axe's selector, exact, or a RegExp where the build
+// adds a hash (CSS modules).
+/** @type {{ page: string, rule: string, target: string | RegExp, reason: string }[]} */
+const KNOWN = [
+  {
+    page: "home",
+    rule: "color-contrast",
+    target: ".text-\\[11px\\]",
+    reason: "the hero's 'Kaydır' hint is white at 30 % on the dark hero",
+  },
+  {
+    page: "home",
+    rule: "label-content-name-mismatch",
+    target: 'a[aria-label="SKY LAB ana sayfa"]',
+    reason: "the logo writes its letters one by one with a spacer, so its text reads 'SKYLAB', not the label's 'SKY LAB'",
+  },
+  {
+    page: "ticket at the door (QR side)",
+    rule: "color-contrast",
+    target: /^\.TicketCard_venue__/,
+    reason: "the venue line is white at 82 % over the event's cover",
+  },
+  {
+    page: "ticket at the door (QR side)",
+    rule: "color-contrast",
+    target: /^\.TicketCard_code__/,
+    reason: "the ticket code under the QR is white at 82 % over the event's cover",
+  },
+  {
+    page: "ticket at the door (QR side)",
+    rule: "target-size",
+    target: 'a[rel="noreferrer"]',
+    reason: "'PDF’i indir' is a text link under 24 px high",
+  },
+  {
+    page: "ticket at the door (QR side)",
+    rule: "target-size",
+    target: 'a[target="_blank"]',
+    reason: "'Haritada aç' is a text link under 24 px high",
+  },
+];
+
+const matches = (entry, target) =>
+  entry.target instanceof RegExp ? entry.target.test(target) : entry.target === target;
 
 const visible = (locator) => locator.first().waitFor({ state: "visible" });
 
@@ -128,7 +171,7 @@ for (const { name, path, ready } of PAGES) {
     for (const violation of results.violations) {
       for (const node of violation.nodes) {
         const target = node.target.join(" ");
-        const entry = known.find((k) => k.rule === violation.id && k.target === target);
+        const entry = known.find((k) => k.rule === violation.id && matches(k, target));
         if (entry) matched.add(entry);
         else unexpected.push(`${violation.id} [${violation.impact}] ${violation.help}\n    ${target}\n    ${node.html.slice(0, 200)}`);
       }
