@@ -19,3 +19,12 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+  # The Dockerfile's base images (tag and digest), weekly, in one grouped PR.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-images:
+        patterns:
+          - "*"
