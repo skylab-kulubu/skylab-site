@@ -1,0 +1,40 @@
+name: PR
+
+# A pull request's check: the unit tests (node --test) and the site's own build
+# (next build, the same one the image runs). Nothing is pushed, no image is built,
+# no secret is read. The build gets the sandbox's public addresses, as ghcr.yml
+# gives the main image; every page renders per request, so the build calls none.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        env:
+          API_BASE_URL: https://sandbox-api.yildizskylab.com
+          CMS_URL: https://sandbox-api.yildizskylab.com/api
+          NEXT_PUBLIC_FORMS_URL: https://sandbox-forms.yildizskylab.com
+        run: npm run build

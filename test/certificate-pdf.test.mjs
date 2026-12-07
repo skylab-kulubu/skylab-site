@@ -174,7 +174,12 @@ test("core is given 15 seconds; past them the answer is 504", async () => {
     new Promise((_resolve, reject) => {
       init.signal.addEventListener("abort", () => reject(init.signal.reason));
     });
-  const res = await fetchCertificatePdf(SERIAL, undefined, { fetchImpl: hanging, timeoutMs: 20 });
+  // AbortSignal.timeout's timer does not hold the event loop open; on Node 22 (the image's
+  // and CI's) the test would end before it fires without a timer that does.
+  const keepAlive = setTimeout(() => {}, 1000);
+  const res = await fetchCertificatePdf(SERIAL, undefined, { fetchImpl: hanging, timeoutMs: 20 }).finally(() =>
+    clearTimeout(keepAlive),
+  );
   assert.equal(res.status, 504);
   assert.equal(res.headers.get("cache-control"), "no-store");
 });
