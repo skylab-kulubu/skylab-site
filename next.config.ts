@@ -3,6 +3,8 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // No X-Powered-By: Next.js on any answer (it tells a scanner what to try).
+  poweredByHeader: false,
   // Core's API host for the CMS image bridge (src/app/api/cms-media). The
   // image build sets API_BASE_URL per environment; the running site has no
   // API_BASE_URL of its own, so the value is fixed at build time.
