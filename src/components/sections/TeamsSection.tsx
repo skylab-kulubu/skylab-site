@@ -8,6 +8,7 @@ import { teams as defaultTeams } from "@/lib/data";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
+import { richTextHtml } from "@/lib/rich-text";
 import TeamsCollection from "./teams/TeamsCollection";
 import { teamCode } from "./teams/fromCollection";
 import type { TeamPeople } from "@/lib/core-public";
@@ -652,7 +653,7 @@ function TeamsSectionInner({
                     textShadow: "0 0 10px rgba(255, 255, 255, 0.08)",
                   }}
                   dangerouslySetInnerHTML={{
-                    __html: selectedTeam ? selectedTeam.description : "",
+                    __html: richTextHtml(selectedTeam?.description),
                   }}
                 />
                 {selectedTeam && isArgeSelected ? (
