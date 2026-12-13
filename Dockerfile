@@ -1,9 +1,9 @@
-FROM --platform=linux/amd64 node:22.23.5-alpine3.25@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS deps
+FROM --platform=linux/amd64 node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM --platform=linux/amd64 node:22.23.5-alpine3.25@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS builder
+FROM --platform=linux/amd64 node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG API_BASE_URL
@@ -23,7 +23,7 @@ RUN test -n "$API_BASE_URL" \
     && test -n "$NEXT_PUBLIC_FORMS_URL" \
     && npx next build --webpack
 
-FROM --platform=linux/amd64 node:22.23.5-alpine3.25@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+FROM --platform=linux/amd64 node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 # Not root: the server runs as nextjs (uid 1001), which owns the app so Next.js
