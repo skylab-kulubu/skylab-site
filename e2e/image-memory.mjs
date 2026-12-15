@@ -51,7 +51,7 @@ const problems = [];
 const ask = async (url, width, accept, expected = 200) => {
   const name = `${url} w=${width} ${accept}`;
   try {
-    const response = await fetch(address(url, width), { headers: { accept } });
+    const response = await fetch(address(url, width), { headers: { accept }, signal: AbortSignal.timeout(60_000) });
     const bytes = (await response.arrayBuffer()).byteLength;
     if (response.status !== expected) problems.push(`${name}: ${response.status}, expected ${expected}`);
     return bytes;
@@ -62,7 +62,10 @@ const ask = async (url, width, accept, expected = 200) => {
 
 try {
   for (let i = 0; ; i++) {
-    const up = await fetch(`http://127.0.0.1:${PORT}/robots.txt`).then((r) => r.ok, () => false);
+    const up = await fetch(`http://127.0.0.1:${PORT}/robots.txt`, { signal: AbortSignal.timeout(2_000) }).then(
+      (r) => r.ok,
+      () => false,
+    );
     if (up) break;
     if (i === 60) throw new Error(`the site did not start:\n${docker("logs", NAME)}`);
     await sleep(500);
