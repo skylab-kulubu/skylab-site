@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import Image from "next/image";
 import { ExternalLink, Star } from "lucide-react";
 import { EditableList, useCmsBlock, EditableRegion } from "inscribed";
 import { useCmsContext } from "@/hooks/use-cms-context";
@@ -9,6 +8,7 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
+import { ReadyImage } from "@/components/ui/ReadyImage";
 import type { RGB } from "@/lib/data/types";
 
 const siteItemSchema = {
@@ -243,7 +243,7 @@ export default function SitesSection() {
                         style={iconContainerStyle}
                       >
                         {getImgSrc(site.image) ? (
-                          <Image
+                          <ReadyImage
                             src={getImgSrc(site.image)}
                             alt={site.title}
                             loading="lazy"

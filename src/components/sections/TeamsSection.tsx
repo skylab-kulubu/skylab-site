@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
-import Image from "next/image";
 import { useCmsBlock, EditableList } from "inscribed";
 import { useCmsContext } from "@/hooks/use-cms-context";
 import { teams as defaultTeams } from "@/lib/data";
@@ -10,6 +9,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
 import TeamsCollection from "./teams/TeamsCollection";
 import { extractDominantColor } from "@/lib/color-extractor";
+import { ReadyImage } from "@/components/ui/ReadyImage";
 import type { RGB } from "@/lib/data/types";
 
 const extractionCache = new Map<string, RGB>();
@@ -97,7 +97,7 @@ function TeamLogoButton({
 
       <div className="relative w-full h-full z-10 flex items-center justify-center pointer-events-none">
         {getImgSrc(team.logoWhite) ? (
-          <Image
+          <ReadyImage
             key={`${team.id}-white`}
             src={getImgSrc(team.logoWhite)!}
             alt=""
@@ -116,7 +116,7 @@ function TeamLogoButton({
         )}
 
         {getImgSrc(team.logoColor) && (
-          <Image
+          <ReadyImage
             key={`${team.id}-color`}
             src={getImgSrc(team.logoColor)!}
             alt=""
@@ -570,7 +570,7 @@ function TeamsSectionInner({ argeTeams }: { argeTeams: any[] }) {
 
                 <div className="relative w-full h-full z-10">
                   {selectedTeam && getImgSrc(selectedTeam.logoColor) ? (
-                    <Image
+                    <ReadyImage
                       key={selectedTeam.id}
                       src={getImgSrc(selectedTeam.logoColor)!}
                       alt={selectedTeam.name}

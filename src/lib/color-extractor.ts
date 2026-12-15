@@ -1,11 +1,15 @@
+import { copyFor, readyCopies } from "./ready-copies.ts";
+
 export type RGB = { r: number; g: number; b: number };
 
 const colorCache = new Map<string, RGB>();
 
-// The colour comes from a 50px sample, so ask the image optimizer for a 64px copy
-// instead of downloading the multi-MB original.
-const thumbnail = (src: string) =>
-  `/_next/image?url=${encodeURIComponent(src)}&w=64&q=50`;
+// The colour comes from a 50px sample: the picture's ready 64px copy, or one from the image
+// optimizer, instead of the multi-MB original.
+const thumbnail = (src: string) => {
+  const copies = readyCopies(src);
+  return copies ? copyFor(copies, 64) : `/_next/image?url=${encodeURIComponent(src)}&w=64&q=50`;
+};
 
 export const extractDominantColor = (src: string): Promise<RGB> => {
   const cached = colorCache.get(src);
