@@ -93,6 +93,14 @@ A certificate's PDF opens on the club's address, `/sertifika/{serial}.pdf`, besi
 - A serial that is not 16 or 32 hex characters is `404` without asking core. Core's `404`, `410` and `429` pass through as they are; core gets 15 seconds (`504` past them), core down or anything else is `502`. A compressed answer is handed on without its `Content-Length` (fetch decodes the body).
 - Core is asked as for `/bilet`: over `CORE_INTERNAL_URL` when set, with the visitor's address as `X-Forwarded-For`, since core limits its public certificate routes per client. Core's own PDF address keeps working for the links already sent.
 
+## Mobile app files (`/.well-known/`)
+
+The club's mobile app (SkyApp) opens the door QR (`/kapi/…`), the ticket page (`/bilet/…`) and a certificate (`/sertifika/…`) when the person has it installed; every other address of the site, and the certificate's PDF, stays in the browser. The app may also use the passkeys made on this site. All values are in `src/lib/app-links.ts`; `test/app-links.test.mjs` and `e2e/app-links.spec.mjs` guard them.
+
+- `/.well-known/apple-app-site-association` (iOS Universal Links and `webcredentials`): app ID `4XC9R339XQ.com.yildizskylab.skyapp`.
+- `/.well-known/assetlinks.json` (Android App Links and passkeys, package `com.yildizskylab.app`): `404` until the two SHA-256 fingerprints, the upload key's and Google Play's app signing key's, are filled in `ANDROID_SIGNING_FINGERPRINTS`. A malformed one fails the unit tests.
+- Both are answered by routes, `200` with `application/json` and no redirect, as the phones require. A change reaches phones within a day or so (Apple's CDN fetches the file again on its own schedule).
+
 ## skylcn-ui pages (`/kapi`, `/sertifika`, `/bilet`)
 
 The door check-in, the certificate check and the ticket are drawn with [skylcn-ui](https://github.com/skylab-kulubu/skylcn-ui), the club's design system (ADR 0055 in skylab-kulubu/e-skylab). The rest of the site is not, and stays exactly as it is:
