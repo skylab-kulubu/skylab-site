@@ -16,6 +16,9 @@
 // iOS: the Apple team that signs the App Store build, then the bundle id.
 export const APPLE_APP_ID = "4XC9R339XQ.com.yildizskylab.skyapp";
 
+// iOS: the app's number in the App Store, for Safari's banner.
+export const APP_STORE_ID = "6814198138";
+
 // Android: the app's package name.
 export const ANDROID_PACKAGE = "com.yildizskylab.app";
 
@@ -84,3 +87,14 @@ export function assetLinks(fingerprints: Record<string, string> = ANDROID_SIGNIN
 export const APP_LINK_HEADERS = {
   "Cache-Control": "public, max-age=3600",
 };
+
+// Safari's Smart App Banner on iPhone, on every page (src/app/layout.tsx): the App
+// Store number and the page's address, which the app gets when it is opened from the
+// banner. The query is left out: the door page's carries a short-lived token that the
+// page takes out of its address. Without the site's own address (NEXTAUTH_URL) only the number is given.
+// The tag's fields are separated by commas, so a comma in the address is escaped.
+export function smartAppBanner(siteUrl: string | undefined, pathname: string | null) {
+  if (!siteUrl || !URL.canParse(siteUrl) || !pathname) return { appId: APP_STORE_ID };
+  const address = `${new URL(siteUrl).origin}${pathname}`;
+  return { appId: APP_STORE_ID, appArgument: address.replaceAll(",", "%2C") };
+}

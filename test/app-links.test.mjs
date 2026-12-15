@@ -6,9 +6,11 @@ import {
   ANDROID_PACKAGE,
   ANDROID_SIGNING_FINGERPRINTS,
   APPLE_APP_ID,
+  APP_STORE_ID,
   androidFingerprints,
   appleAppSiteAssociation,
   assetLinks,
+  smartAppBanner,
 } from "../src/lib/app-links.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -71,4 +73,23 @@ test("the routes answer JSON from the lib, never a redirect", () => {
   assert.match(android, /Response\.json\(statements/);
   assert.match(android, /status: 404/);
   for (const route of [ios, android]) assert.doesNotMatch(route, /redirect/i);
+});
+
+test("Safari's app banner carries the App Store number and the page's address", () => {
+  const site = "https://yildizskylab.com";
+  assert.equal(APP_STORE_ID, "6814198138");
+  assert.deepEqual(smartAppBanner(site, "/"), { appId: APP_STORE_ID, appArgument: `${site}/` });
+  assert.deepEqual(smartAppBanner(`${site}/api/auth`, "/kapi/a,b"), {
+    appId: APP_STORE_ID,
+    appArgument: `${site}/kapi/a%2Cb`,
+  });
+  for (const missing of [undefined, "", "not an address"]) {
+    assert.deepEqual(smartAppBanner(missing, "/"), { appId: APP_STORE_ID });
+  }
+  assert.deepEqual(smartAppBanner(site, null), { appId: APP_STORE_ID });
+});
+
+test("every page gets the banner from the root layout, with the address the middleware saw", () => {
+  assert.match(read("src/app/layout.tsx"), /itunes: smartAppBanner\(/);
+  assert.match(read("src/middleware.ts"), /headers\.set\("x-pathname", req\.nextUrl\.pathname\)/);
 });
