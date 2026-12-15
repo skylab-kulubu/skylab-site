@@ -22,6 +22,9 @@ test("the home page's footer logo is a ready copy, kept by the browser", async (
   const copy = await request.get(src);
   expect(copy.headers()["content-type"]).toBe("image/webp");
   expect(copy.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+  // Image search may list a copy, not the original next to it.
+  expect(copy.headers()["x-robots-tag"]).toBeUndefined();
+  expect((await request.get("/img/ytulogo.png")).headers()["x-robots-tag"]).toBe("noindex");
 });
 
 test("a copy that does not load falls back to the image optimizer", async ({ page }) => {
