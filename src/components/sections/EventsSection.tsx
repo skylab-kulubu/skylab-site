@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import Image from "next/image";
 import {
   ChevronLeft,
   ChevronRight,
@@ -16,6 +15,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { SectionDivider } from "@/components/ui/SectionDivider";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
+import { ReadyImage } from "@/components/ui/ReadyImage";
 import type { RGB } from "@/lib/data/types";
 import type { PastEvent } from "@/lib/core-public";
 import { PastEvents } from "./PastEvents";
@@ -68,7 +68,7 @@ function FeaturedEventSpotlight({
       <div className="flex flex-col md:flex-row">
         {imgSrc && (
           <div className="relative w-full md:w-2/5 aspect-video md:aspect-auto md:min-h-70 overflow-hidden shrink-0">
-            <Image
+            <ReadyImage
               src={imgSrc}
               alt={event.title}
               fill
@@ -558,7 +558,7 @@ export default function EventsSection({
 
                       <div className="relative w-full aspect-16/10 overflow-hidden shrink-0 z-10">
                         {getImgSrc(event.image) ? (
-                          <Image
+                          <ReadyImage
                             src={getImgSrc(event.image)}
                             alt={event.title}
                             loading="lazy"
