@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Linkedin,
@@ -15,6 +14,7 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
+import { ReadyImage } from "@/components/ui/ReadyImage";
 import type { RGB } from "@/lib/data/types";
 import { boardCardView, type BoardPerson } from "@/lib/core-public";
 
@@ -421,7 +421,7 @@ export default function BoardSection({
                           </span>
                         ) : null}
                         {view.full && getImgSrc(member.image) ? (
-                          <Image
+                          <ReadyImage
                             src={getImgSrc(member.image)}
                             loading="lazy"
                             alt={member.name}
@@ -563,7 +563,7 @@ export default function BoardSection({
                           </span>
                         ) : null}
                         {view.full && getImgSrc(member.image) ? (
-                          <Image
+                          <ReadyImage
                             src={getImgSrc(member.image)}
                             loading="lazy"
                             alt={member.name}

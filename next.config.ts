@@ -45,6 +45,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       {
+        // Ready copies (scripts/ready-copies.mjs): a file's name changes with its content.
+        source: "/img/hazir/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         // The door check-in page carries a short-lived door token in its address:
         // keep it out of search results and out of the Referer of anything it loads.
         source: "/kapi/:path*",
