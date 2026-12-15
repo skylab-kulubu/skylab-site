@@ -8,10 +8,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
-// 64 px: the card's colour (src/lib/color-extractor.ts) and logo buttons on a 1x screen.
+// 64 px: the card's colour (src/lib/color-extractor.ts); logo buttons are 64 px, 128 on a 2x screen.
 // Logos are shown at most 192 px wide, photos and posters at most 800 px (both twice that on
 // a 2x screen). A copy is never wider than the picture itself.
-const LOGO = [64, 384];
+const LOGO = [64, 128, 384];
 const PHOTO = [64, 640, 828, 1200, 1920];
 const PICTURES = {
   "board/bckarabag.jpg": PHOTO,
