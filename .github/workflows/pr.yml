@@ -100,10 +100,6 @@ jobs:
         run: |
           git fetch -q --depth 1 origin 9380b7c3765268016f86393306bf9244edff255d
           git worktree add -q ../before FETCH_HEAD
-          docker build -q -t skylab-site:before \
-            --build-arg API_BASE_URL=https://sandbox-api.yildizskylab.com \
-            --build-arg CMS_URL=https://sandbox-api.yildizskylab.com/api \
-            --build-arg NEXT_PUBLIC_FORMS_URL=https://sandbox-forms.yildizskylab.com ../before
           sed 's#^const HEAVY = \[#const HEAVY = ["teams/skysisbeyaz.png", "teams/skysis.png", "teams/gamelabbeyaz.png",#' e2e/image-memory.mjs | sed "s#PORT}:3000\`, image#PORT}:3000\`, \"-v\", \"$(realpath ../before)/public/img/teams:/app/public/img/teams:ro\", image#" > e2e/after-orig.mjs
           grep -n '"-v"' e2e/after-orig.mjs
           echo "== AFTER 320m, original logos"; for i in 1 2 3; do node e2e/after-orig.mjs skylab-site:pr || true; done
