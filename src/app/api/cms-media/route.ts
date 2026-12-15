@@ -1,5 +1,5 @@
 import { cmsConfig } from "@/lib/cms-config";
-import { coreMediaUrl } from "@/lib/core-media";
+import { contentAddress, coreMediaUrl, uploadCmsImage } from "@/lib/core-media";
 
 // CORE_API_ORIGIN is API_BASE_URL, written into the build by next.config.ts:
 // the site's runtime environment does not carry API_BASE_URL.
@@ -10,20 +10,12 @@ const coreMedia = coreMediaUrl(process.env.CORE_API_ORIGIN, cmsConfig.baseUrl);
 // /v1/media answers with the media object itself, so forward the upload with
 // the editor's token and wrap the answer in the shape the editor expects.
 export async function POST(request: Request) {
-  const headers = new Headers();
-  for (const name of ["authorization", "content-type"]) {
-    const value = request.headers.get(name);
-    if (value) headers.set(name, value);
-  }
+  const form = await request.formData().catch(() => null);
+  if (!form) return Response.json({ detail: "Dosya okunamadı." }, { status: 400 });
 
-  let upstream: Response;
+  let answer: Awaited<ReturnType<typeof uploadCmsImage>>;
   try {
-    upstream = await fetch(coreMedia, {
-      method: "POST",
-      headers,
-      body: await request.arrayBuffer(),
-      cache: "no-store",
-    });
+    answer = await uploadCmsImage(coreMedia, request.headers.get("authorization"), form);
   } catch {
     return Response.json(
       { detail: "Görsel yükleme servisine ulaşılamadı." },
@@ -31,11 +23,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await upstream.json().catch(() => null);
-  if (!upstream.ok) {
-    return Response.json(body ?? { detail: upstream.statusText }, {
-      status: upstream.status,
-    });
+  const { status, statusText, body } = answer;
+  if (status < 200 || status >= 300) {
+    return Response.json(body ?? { detail: statusText }, { status });
   }
-  return Response.json({ data: body }, { status: upstream.status });
+  return Response.json({ data: { ...body, url: contentAddress(body) } }, { status });
 }
