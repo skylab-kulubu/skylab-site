@@ -201,10 +201,11 @@ test("the middleware overwrites any x-pathname a visitor sends", () => {
   assert.doesNotMatch(source, /headers\.get\("x-pathname"\)/);
 });
 
-test("the CMS image bridge forwards only the editor's token and the upload's type to core", () => {
-  const source = read("src/app/api/cms-media/route.ts");
-  const forwarded = source.match(/for \(const name of (\[[^\]]*\])\)/);
-  assert.ok(forwarded, "the bridge names the headers it forwards");
-  assert.deepEqual(JSON.parse(forwarded[1]), ["authorization", "content-type"]);
-  assert.doesNotMatch(source, /cookie/i);
+test("the CMS image bridge forwards only the editor's token and the upload to core", () => {
+  const bridge = read("src/app/api/cms-media/route.ts");
+  assert.deepEqual([...bridge.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name), ["authorization"]);
+  assert.doesNotMatch(bridge, /request\.headers(?!\.get\()/);
+  const upload = read("src/lib/core-media.ts");
+  assert.match(upload, /headers: authorization \? \{ authorization \} : \{\},/);
+  assert.doesNotMatch(bridge + upload, /cookie/i);
 });
