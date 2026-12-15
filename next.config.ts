@@ -23,6 +23,10 @@ const nextConfig: NextConfig = {
     qualities: [50, 75],
     minimumCacheTTL: 60 * 60 * 24 * 7,
   },
+  // The home page asks for a small copy of every CDN image at once, some of them 10-15
+  // megapixels. One libvips thread per image and no operation cache, to lower the
+  // optimizer's memory use while it works through them.
+  experimental: { imgOptConcurrency: 1, imgOptOperationCache: false },
   async headers() {
     return [
       {
