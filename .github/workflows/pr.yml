@@ -95,3 +95,19 @@ jobs:
             --build-arg NEXT_PUBLIC_FORMS_URL=https://sandbox-forms.yildizskylab.com .
       - name: Memory
         run: node e2e/image-memory.mjs skylab-site:pr
+      - name: Before and after (one-off)
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin 9380b7c3765268016f86393306bf9244edff255d
+          git worktree add -q ../before FETCH_HEAD
+          docker build -q -t skylab-site:before \
+            --build-arg API_BASE_URL=https://sandbox-api.yildizskylab.com \
+            --build-arg CMS_URL=https://sandbox-api.yildizskylab.com/api \
+            --build-arg NEXT_PUBLIC_FORMS_URL=https://sandbox-forms.yildizskylab.com ../before
+          sed -e 's/WIDEST = 1920/WIDEST = 3840/' -e 's#^const HEAVY = \[#const HEAVY = ["teams/skysisbeyaz.png", "teams/skysis.png",#' e2e/image-memory.mjs > e2e/before.mjs
+          sed 's/LIMIT = "320m"/LIMIT = "3g"/' e2e/before.mjs > e2e/before-3g.mjs
+          sed -e 's/LIMIT = "320m"/LIMIT = "3g"/' -e 's#^const HEAVY = \[#const HEAVY = ["teams/skysisbeyaz.png", "teams/skysis.png",#' e2e/image-memory.mjs > e2e/after-3g.mjs
+          nproc
+          echo "== BEFORE 320m"; node e2e/before.mjs skylab-site:before || true
+          echo "== BEFORE 3g"; node e2e/before-3g.mjs skylab-site:before || true
+          echo "== AFTER 3g"; node e2e/after-3g.mjs skylab-site:pr || true
