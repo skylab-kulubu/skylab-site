@@ -100,6 +100,7 @@ The club's mobile app (SkyApp) opens the door QR (`/kapi/…`), the ticket page 
 - `/.well-known/apple-app-site-association` (iOS Universal Links and `webcredentials`): app ID `4XC9R339XQ.com.yildizskylab.skyapp`.
 - `/.well-known/assetlinks.json` (Android App Links and passkeys, package `com.yildizskylab.app`): `404` until the two SHA-256 fingerprints, the upload key's and Google Play's app signing key's, are filled in `ANDROID_SIGNING_FINGERPRINTS`. A malformed one fails the unit tests.
 - Both are answered by routes, `200` with `application/json` and no redirect, as the phones require. A change reaches phones within a day or so (Apple's CDN fetches the file again on its own schedule).
+- On iPhone, Safari shows the app's banner on top of every page (`apple-itunes-app`, App Store number `6814198138`, set in `src/app/layout.tsx`); the app gets the page's address, without its query, when it is opened from there.
 
 ## skylcn-ui pages (`/kapi`, `/sertifika`, `/bilet`)
 
