@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ReadyImage } from "@/components/ui/ReadyImage";
 import {
   Twitter,
   Instagram,
@@ -271,7 +271,7 @@ export default function Footer() {
               style={{ transitionDelay: "250ms" }}
             >
               <div className="h-16 w-full flex items-center mb-6 overflow-hidden">
-                <Image
+                <ReadyImage
                   src="/img/ytulogo.png"
                   alt="Yıldız Teknik Üniversitesi"
                   width={3026}

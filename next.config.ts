@@ -39,8 +39,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/img/:path*",
+        // Not the ready copies (below): they are what the pages show, so image search may
+        // list them, as it could the image optimizer's copies.
+        source: "/img/:path((?!hazir/).*)",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+      {
+        // Ready copies (scripts/ready-copies.mjs): a file's name changes with its content.
+        source: "/img/hazir/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
         // The door check-in page carries a short-lived door token in its address:

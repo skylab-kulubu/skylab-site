@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Linkedin,
@@ -15,6 +14,7 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
+import { ReadyImage } from "@/components/ui/ReadyImage";
 import type { RGB } from "@/lib/data/types";
 
 const boardMemberSchema = {
@@ -397,7 +397,7 @@ export default function BoardSection() {
                         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none z-20 bg-linear-to-br from-purple-500/10 to-transparent" />
 
                         {getImgSrc(member.image) ? (
-                          <Image
+                          <ReadyImage
                             src={getImgSrc(member.image)}
                             loading="lazy"
                             alt={member.name}
@@ -532,7 +532,7 @@ export default function BoardSection() {
                         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none z-20 bg-linear-to-br from-purple-500/10 to-transparent" />
 
                         {getImgSrc(member.image) ? (
-                          <Image
+                          <ReadyImage
                             src={getImgSrc(member.image)}
                             loading="lazy"
                             alt={member.name}
