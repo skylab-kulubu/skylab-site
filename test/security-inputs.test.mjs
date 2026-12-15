@@ -183,8 +183,12 @@ test("an SVG the image optimizer hands on cannot run script", () => {
 
 test("the image optimizer loads only from the club's media hosts", () => {
   const config = read("next.config.ts");
-  const patterns = [...config.matchAll(/\{ protocol: "(\w+)", hostname: "([^"]+)" \}/g)].map((m) => `${m[1]}://${m[2]}`);
-  assert.deepEqual(patterns.sort(), ["https://cdn.yildizskylab.com", "https://sandbox-cdn.yildizskylab.com"]);
+  const hosts = [...config.matchAll(/hostname: "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(hosts.sort(), ["cdn.yildizskylab.com", "sandbox-cdn.yildizskylab.com"]);
+  // https only, and no query: each distinct address is resized and cached anew.
+  const patterns = [...config.matchAll(/\{ protocol: "https", hostname: "([^"]+)", search: "" \}/g)];
+  assert.equal(patterns.length, hosts.length);
+  assert.match(config, /localPatterns: \[\{ pathname: "\/img\/\*\*", search: "" \}\]/);
 });
 
 test("no answer names the framework (X-Powered-By)", () => {

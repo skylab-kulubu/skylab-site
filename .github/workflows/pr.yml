@@ -77,3 +77,21 @@ jobs:
             playwright-report
             test-results
           retention-days: 7
+
+  image-memory:
+    # The image as production runs it, held to 320 MiB: resizing the largest images in
+    # public/img, one by one and all at once, must not get the server killed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image
+        run: |
+          docker build -t skylab-site:pr \
+            --build-arg API_BASE_URL=https://sandbox-api.yildizskylab.com \
+            --build-arg CMS_URL=https://sandbox-api.yildizskylab.com/api \
+            --build-arg NEXT_PUBLIC_FORMS_URL=https://sandbox-forms.yildizskylab.com .
+      - name: Memory
+        run: node e2e/image-memory.mjs skylab-site:pr
