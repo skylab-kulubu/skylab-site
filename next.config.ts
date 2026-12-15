@@ -39,7 +39,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/img/:path*",
+        // Not the ready copies (below): they are what the pages show, so image search may
+        // list them, as it could the image optimizer's copies.
+        source: "/img/:path((?!hazir/).*)",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       {

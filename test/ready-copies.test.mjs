@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
-import { READY_COPIES } from "../src/lib/ready-copies-list.ts";
+import { ORIGINALS, READY_COPIES } from "../src/lib/ready-copies-list.ts";
 import { copyFor, readyCopies } from "../src/lib/ready-copies.ts";
 
 const file = (url) => new URL(`../public${url}`, import.meta.url);
@@ -24,6 +24,14 @@ test("every listed copy is in public, named after its content", () => {
   );
 });
 
+test("the copies were made from the pictures as they are now", () => {
+  assert.deepEqual(Object.keys(ORIGINALS), Object.keys(READY_COPIES));
+  for (const [path, made] of Object.entries(ORIGINALS)) {
+    const now = createHash("sha256").update(readFileSync(file(`/img/${path}`))).digest("hex").slice(0, 16);
+    assert.equal(now, made, `public/img/${path} changed: run node scripts/ready-copies.mjs`);
+  }
+});
+
 test("every content address with a copy here leads to files that exist", () => {
   assert.equal(contentAddresses.length, 30);
   for (const address of contentAddresses) {
@@ -35,10 +43,10 @@ test("every content address with a copy here leads to files that exist", () => {
 
 test("a visitor gets the narrowest copy that fills the place, else the widest", () => {
   const copies = readyCopies("/img/board/mzemer.png");
-  assert.deepEqual(copies.map((copy) => copy.width), [64, 640, 1200, 1920]);
+  assert.deepEqual(copies.map((copy) => copy.width), [64, 640, 828, 1200, 1920]);
   assert.equal(copyFor(copies, 64), copies[0].url);
   assert.equal(copyFor(copies, 828), copies[2].url);
-  assert.equal(copyFor(copies, 3840), copies[3].url);
+  assert.equal(copyFor(copies, 3840), copies[4].url);
 });
 
 test("an SVG of the site is served as it is", () => {
