@@ -42,7 +42,8 @@ export async function uploadCmsImage(
 /**
  * The address the content keeps: the `page` copy, which is the picture itself when it is no
  * larger than 1200 px. A `page` copy's address also tells the site where `card` is
- * (src/lib/ready-copies.ts).
+ * (src/lib/ready-copies.ts). A GIF keeps its own address: its copies are its first frame,
+ * still.
  */
 export const contentAddress = (media: Record<string, any> | null): string | undefined =>
-  media?.sizes?.page?.url ?? media?.url;
+  media?.type === "image/gif" ? media.url : (media?.sizes?.page?.url ?? media?.url);

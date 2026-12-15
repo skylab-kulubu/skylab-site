@@ -64,3 +64,10 @@ test("any other refusal reaches the editor", async () => {
   assert.equal(sent.length, 1);
   assert.equal(answer.status, 413);
 });
+
+test("a GIF keeps its own address, since its copies do not move", () => {
+  const url = "https://cdn.test/images/3";
+  const sizes = { page: { url: `${url}/page.jpg` } };
+  assert.equal(contentAddress({ type: "image/gif", url, sizes }), url);
+  assert.equal(contentAddress({ type: "image/png", url, sizes }), `${url}/page.jpg`);
+});
