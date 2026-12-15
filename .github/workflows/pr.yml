@@ -104,10 +104,6 @@ jobs:
             --build-arg API_BASE_URL=https://sandbox-api.yildizskylab.com \
             --build-arg CMS_URL=https://sandbox-api.yildizskylab.com/api \
             --build-arg NEXT_PUBLIC_FORMS_URL=https://sandbox-forms.yildizskylab.com ../before
-          sed -e 's/WIDEST = 1920/WIDEST = 3840/' -e 's#^const HEAVY = \[#const HEAVY = ["teams/skysisbeyaz.png", "teams/skysis.png",#' e2e/image-memory.mjs > e2e/before.mjs
-          sed 's/LIMIT = "320m"/LIMIT = "3g"/' e2e/before.mjs > e2e/before-3g.mjs
-          sed -e 's/LIMIT = "320m"/LIMIT = "3g"/' -e 's#^const HEAVY = \[#const HEAVY = ["teams/skysisbeyaz.png", "teams/skysis.png",#' e2e/image-memory.mjs > e2e/after-3g.mjs
-          nproc
-          echo "== BEFORE 320m"; node e2e/before.mjs skylab-site:before || true
-          echo "== BEFORE 3g"; node e2e/before-3g.mjs skylab-site:before || true
-          echo "== AFTER 3g"; node e2e/after-3g.mjs skylab-site:pr || true
+          sed 's#^const HEAVY = \[#const HEAVY = ["teams/skysisbeyaz.png", "teams/skysis.png", "teams/gamelabbeyaz.png",#' e2e/image-memory.mjs | sed "s#PORT}:3000\`, image#PORT}:3000\`, \"-v\", \"$(realpath ../before)/public/img/teams:/app/public/img/teams:ro\", image#" > e2e/after-orig.mjs
+          grep -n '"-v"' e2e/after-orig.mjs
+          echo "== AFTER 320m, original logos"; for i in 1 2 3; do node e2e/after-orig.mjs skylab-site:pr || true; done
