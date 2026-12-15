@@ -9,7 +9,8 @@ export function coreMediaUrl(apiBaseUrl: string | undefined, cmsUrl: string): st
 }
 
 // The refusals after which the picture is sent again without a purpose: a core that does not
-// take CMS images yet, and a kind of picture (AVIF) it keeps only as it came.
+// take CMS images yet or cannot read now who edits the site, and a kind of picture (AVIF) it
+// keeps only as it came. Not purpose_forbidden: that person edits no site.
 const WITHOUT_PURPOSE = new Set(["purpose_not_available", "media_type_not_allowed"]);
 
 /**

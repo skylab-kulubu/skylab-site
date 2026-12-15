@@ -63,6 +63,10 @@ test("any other refusal reaches the editor", async () => {
   const { sent, answer } = await upload([413, { code: "media_too_large", detail: "x" }]);
   assert.equal(sent.length, 1);
   assert.equal(answer.status, 413);
+
+  const forbidden = await upload([403, { code: "purpose_forbidden" }]);
+  assert.equal(forbidden.sent.length, 1, "someone who edits no site is not sent again");
+  assert.equal(forbidden.answer.status, 403);
 });
 
 test("a GIF keeps its own address, since its copies do not move", () => {
