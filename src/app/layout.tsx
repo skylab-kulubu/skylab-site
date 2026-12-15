@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
+import { headers } from "next/headers";
 import "./globals.css";
 import ScrollProgress from "@/components/ui/ScrollProgress";
 import MotionPrefs from "@/components/providers/MotionPrefs";
+import { smartAppBanner } from "@/lib/app-links";
 import { CmsPage } from "@/lib/cms";
 import { robotsFor } from "@/lib/search-index";
 
@@ -22,13 +24,16 @@ const SITE_TITLE = "SKY LAB Bilgisayar Bilimleri Kulübü";
 const SITE_DESCRIPTION =
   "SKY LAB, Yıldız Teknik Üniversitesi Bilgisayar Bilimleri Kulübü. Ekiplerimizde proje geliştiriyor; ARTLAB, SKYDAYS ve YILDIZJAM'i düzenliyoruz.";
 
-export function generateMetadata(): Metadata {
+export async function generateMetadata(): Promise<Metadata> {
+  // The page's address, as src/middleware.ts passes it on.
+  const request = await headers();
   return {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     openGraph: { title: SITE_TITLE, description: SITE_DESCRIPTION },
     twitter: { title: SITE_TITLE, description: SITE_DESCRIPTION },
     robots: robotsFor(),
+    itunes: smartAppBanner(process.env.NEXTAUTH_URL, request.get("x-pathname")),
   };
 }
 
