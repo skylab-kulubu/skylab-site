@@ -31,3 +31,15 @@ test("a Board card shows every link the editor entered, in a fixed order", () =>
   ]);
   assert.deepEqual(boardLinks({ name: "Grace Hopper" }), []);
 });
+
+test("a Board card leaves out a link that is not an http(s) address", () => {
+  assert.deepEqual(
+    boardLinks({
+      linkedin: "javascript:alert(1)",
+      github: " https://github.com/ada ",
+      twitter: "data:text/html,<script>alert(1)</script>",
+      instagram: "instagram.com/ada",
+    }),
+    [{ label: "GitHub", url: "https://github.com/ada" }],
+  );
+});
