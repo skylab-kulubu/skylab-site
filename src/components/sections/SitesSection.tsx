@@ -8,6 +8,7 @@ import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
+import { webUrl } from "@/lib/web-url";
 import { ReadyImage } from "@/components/ui/ReadyImage";
 import type { RGB } from "@/lib/data/types";
 
@@ -149,6 +150,7 @@ export default function SitesSection() {
               const brightVars = `${brighten(color.r)}, ${brighten(color.g)}, ${brighten(color.b)}`;
               const isFeatured =
                 site.featured === "true" || site.featured === true;
+              const url = webUrl(site.url);
 
               const cardStyle = {
                 "--c-rgb": rgbVars,
@@ -201,7 +203,7 @@ export default function SitesSection() {
                   style={{ transitionDelay: `${index * 80}ms` }}
                 >
                   <a
-                    href={site.url}
+                    href={url || undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => {
