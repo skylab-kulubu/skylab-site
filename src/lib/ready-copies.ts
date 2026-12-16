@@ -2,13 +2,18 @@
 // no request then makes the server resize an original (src/components/ui/ReadyImage.tsx).
 //
 // The site's own pictures (public/img) have theirs under public/img/hazir, made by
-// scripts/ready-copies.mjs. Any other picture has none here and goes through next/image's
-// optimizer as before.
+// scripts/ready-copies.mjs. A picture an editor uploads gets its copies from core, on the CDN
+// (src/lib/core-media.ts). Any other picture has none and goes through next/image's optimizer
+// as before.
 import { READY_COPIES } from "./ready-copies-list.ts";
 
 export type ReadyCopy = { width: number; url: string };
 
 const CDN_FILES = /^https:\/\/cdn\.yildizskylab\.com\/((?:files|images)\/[0-9a-f-]{36})$/;
+
+// The address of a picture's `page` copy; its `card` copy is next to it, with the same ending.
+const CORE_PAGE_COPY =
+  /^(https:\/\/(?:sandbox-)?cdn\.yildizskylab\.com\/images\/[0-9a-f-]{36})\/page(\.(?:jpg|png))$/;
 
 // The first CMS content was filled with the site's own pictures, so these CDN originals are
 // the files in public/img. A picture an editor uploads gets a new address and is not here.
@@ -47,6 +52,9 @@ const SAME_PICTURE: Record<string, string> = {
 
 /** The picture's ready copies, narrowest first; null when it has none. */
 export function readyCopies(src: string): ReadyCopy[] | null {
+  const core = CORE_PAGE_COPY.exec(src);
+  // Core counts the longer side: an upright picture's copies are narrower than this.
+  if (core) return [{ width: 400, url: `${core[1]}/card${core[2]}` }, { width: 1200, url: src }];
   const own = src.startsWith("/img/")
     ? src.slice("/img/".length)
     : SAME_PICTURE[CDN_FILES.exec(src)?.[1] ?? ""];
