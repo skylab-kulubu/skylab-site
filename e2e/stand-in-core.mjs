@@ -32,10 +32,6 @@ function json(res, status, body, extra = {}) {
 const person = (firstName, lastName, extra = {}) => ({ firstName, lastName, ...extra });
 
 function roster(team) {
-  if (team === "DK") return null; // core lists no DK roster today
-  if (team === "YK") {
-    return { team, count: 2, members: [person("Deniz", "Örnek", { linkedin: "https://www.linkedin.com/in/ornek" }), person("Ece", "Deneme")] };
-  }
   return { team, count: 12, members: [person("Can", "Örnekoğlu", { leader: true }), person("Su", "Taslak")] };
 }
 
