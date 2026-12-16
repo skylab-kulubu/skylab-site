@@ -5,8 +5,10 @@
 //   never writes it back into its HTML as markup.
 // - Addresses core sends (the ticket's QR, PDF, cover, map) load only over https,
 //   from core itself or the club's media hosts; javascript:, data: and the like never.
-// - Links the CMS editors type (menus, footer, Board, events, sites) are rendered as
-//   they are: they rely on React refusing javascript: URLs, pinned here.
+// - Links the CMS editors type to other sites (Board, events, sites) are used only when
+//   they are http(s) addresses (src/lib/web-url.ts). Menus and the footer may hold paths
+//   on this site, so they are rendered as they are and rely on React refusing
+//   javascript: URLs, pinned here.
 // - Rich text from the CMS reaches the page only through the sanitizer.
 
 import assert from "node:assert/strict";
@@ -175,11 +177,22 @@ test("plain http from anywhere but core itself is refused", () => {
 // --- Links the CMS editors type --------------------------------------------------------
 
 test("React still refuses a javascript: link, which the CMS's links rely on", () => {
-  // Header, Footer, Board, Events and Sites render the CMS's link fields as href unchecked.
+  // Header and Footer render the CMS's link fields as href unchecked.
   for (const href of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "java\tscript:alert(1)"]) {
     const html = renderToStaticMarkup(createElement("a", { href }, "x"));
     assert.doesNotMatch(html, /alert\(1\)/, href);
     assert.match(html, /React has blocked a javascript: URL/, href);
+  }
+});
+
+test("Board, events and sites take a link from the CMS only through webUrl", () => {
+  const read = (name) => readFileSync(new URL(`../src/components/sections/${name}.tsx`, import.meta.url), "utf8");
+  // Board cards get their links from boardLinks, which keeps only http(s) addresses.
+  assert.doesNotMatch(read("BoardSection"), /member\.(linkedin|github|twitter|instagram)/);
+  for (const [name, item] of [["EventsSection", "event"], ["SitesSection", "site"]]) {
+    const source = read(name);
+    assert.match(source, new RegExp(`webUrl\\(${item}\\.url\\)`), name);
+    assert.equal(source.match(new RegExp(`${item}\\.url`, "g")).length, source.match(new RegExp(`webUrl\\(${item}\\.url\\)`, "g")).length, name);
   }
 });
 
