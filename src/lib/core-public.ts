@@ -1,11 +1,10 @@
 // What the home page reads from core without a sign-in (core-backend
 // docs/team-page-consent.md, docs/public-events.md):
 //
-// - the teams' public rosters, GET /v1/teams/{team}/members (leaders flagged)
-//   or, for a team that lists only its leaders, /leaders. A member who
-//   objects to the team pages is not in them; a Board (YK) member who
-//   objects is on the Board's roster by name alone. The site shows people
-//   only as core lists them, so an objection reaches the site too.
+// - the Ar-Ge teams' public rosters, GET /v1/teams/{team}/members (leaders
+//   flagged) or, for a team that lists only its leaders, /leaders. A member
+//   who objects to the team pages is not in them, so not on the site either.
+//   (The Board cards are the CMS's and are not read from core.)
 // - the Events that have ended, GET /v1/events?period=past;
 // - the calendar feed's address, /v1/public/events.ics.
 //
@@ -52,9 +51,6 @@ export type TeamPeople = {
   leaders: Array<{ name: string; picture: string; linkedin: string }>;
 };
 
-/** The Board's people as the cards need them; `full`: core shows more than the name. */
-export type BoardPerson = { name: string; full: boolean };
-
 export type PastEvent = {
   id: string;
   name: string;
@@ -68,39 +64,6 @@ export type PastEvent = {
 
 export const fullName = (person: Pick<PublicPerson, "firstName" | "lastName">) =>
   `${person.firstName ?? ""} ${person.lastName ?? ""}`.replace(/\s+/g, " ").trim();
-
-/** One spelling for a name: Turkish lower case, no accents, single spaces. */
-export function nameKey(name: string): string {
-  return (name ?? "")
-    .toLocaleLowerCase("tr-TR")
-    .replace(/ı/g, "i")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
-
-/** Whether a card's name is this person: the whole name, or its first and last word. */
-export function sameName(cardName: string, person: string): boolean {
-  const a = nameKey(cardName);
-  const b = nameKey(person);
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const aw = a.split(" ");
-  const bw = b.split(" ");
-  return aw[0] === bw[0] && aw[aw.length - 1] === bw[bw.length - 1];
-}
-
-/** More than a name: the person does not object (a Board member who does is name only). */
-export function showsInFull(person: PublicPerson): boolean {
-  return Boolean(
-    person.profilePictureUrl ||
-      person.linkedin ||
-      person.university ||
-      person.faculty ||
-      person.department,
-  );
-}
 
 export function teamPeople(roster: Roster | null): TeamPeople {
   if (!roster) return { count: null, leaders: [] };
@@ -119,30 +82,6 @@ export function teamPeople(roster: Roster | null): TeamPeople {
       }))
       .filter((person) => person.name),
   };
-}
-
-export function boardPeople(roster: Roster | null): BoardPerson[] | null {
-  if (!roster) return null;
-  return roster.members
-    .map((person) => ({ name: fullName(person), full: showsInFull(person) }))
-    .filter((person) => person.name);
-}
-
-/**
- * How a Board card (the CMS's name, duty, photo and links) may show: the photo and the links
- * only for a person core lists in full. Without core's roster, or for a name core does not
- * list in full, the card keeps its name and duty only; nothing is shown that core would hide.
- */
-export function boardCardView(
-  cardName: string,
-  people: BoardPerson[] | null,
-): { full: boolean; listed: boolean } {
-  if (!people) return { full: false, listed: false };
-  // The whole name first; failing that every name it could be, and in full only if all of
-  // them are (two people sharing a first and last word must not lend one's photo to the other)
-  const exact = people.filter((row) => nameKey(row.name) === nameKey(cardName));
-  const matches = exact.length ? exact : people.filter((row) => sameName(cardName, row.name));
-  return { full: matches.length > 0 && matches.every((row) => row.full), listed: matches.length > 0 };
 }
 
 // The rosters are read at most once a minute per team (core's public team routes share a
