@@ -1,0 +1,97 @@
+name: PR
+
+# A pull request's checks. `checks`: the unit tests (node --test) and the site's own
+# build (next build, the same one the image runs), with the sandbox's public addresses
+# as ghcr.yml gives the main image; every page renders per request, so the build calls
+# none. `e2e`: the same build against a stand-in core, in Chromium: security headers and
+# accessibility (axe, WCAG 2.2 AA; playwright.config.mjs). Nothing is pushed, no image
+# is built, no secret is read.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          check-latest: true
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        env:
+          API_BASE_URL: https://sandbox-api.yildizskylab.com
+          CMS_URL: https://sandbox-api.yildizskylab.com/api
+          NEXT_PUBLIC_FORMS_URL: https://sandbox-forms.yildizskylab.com
+        run: npm run build
+
+  e2e:
+    # Playwright installs its browsers' system packages on 24.04 (not on 26.04 yet)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          check-latest: true
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build against the stand-in core
+        env:
+          API_BASE_URL: http://127.0.0.1:48711
+          CMS_URL: http://127.0.0.1:48711/api
+          NEXT_PUBLIC_FORMS_URL: http://127.0.0.1:48711
+        run: npm run build
+      - name: Playwright
+        run: npx playwright test
+      - name: Report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  image-memory:
+    # The image as production runs it, held to 320 MiB: resizing the largest images in
+    # public/img, one by one and all at once, must not get the server killed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image
+        run: |
+          docker build -t skylab-site:pr \
+            --build-arg API_BASE_URL=https://sandbox-api.yildizskylab.com \
+            --build-arg CMS_URL=https://sandbox-api.yildizskylab.com/api \
+            --build-arg NEXT_PUBLIC_FORMS_URL=https://sandbox-forms.yildizskylab.com .
+      - name: Memory
+        run: node e2e/image-memory.mjs skylab-site:pr
