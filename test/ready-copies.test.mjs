@@ -64,3 +64,13 @@ test("any other picture has no copy here", () => {
     assert.equal(readyCopies(src), null, src);
   }
 });
+
+test("a picture core made copies of is read from the CDN, small where it is shown small", () => {
+  const image = "https://cdn.yildizskylab.com/images/0b7e4c1a-0000-4000-8000-000000000000";
+  const copies = readyCopies(`${image}/page.png`);
+  assert.equal(copyFor(copies, 64), `${image}/card.png`);
+  assert.equal(copyFor(copies, 384), `${image}/card.png`);
+  assert.equal(copyFor(copies, 828), `${image}/page.png`);
+  assert.equal(copyFor(copies, 1920), `${image}/page.png`);
+  assert.equal(readyCopies(`${image.replace("cdn.", "cdn.evil.")}/page.png`), null);
+});
