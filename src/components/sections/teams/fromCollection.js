@@ -55,6 +55,12 @@ const TEAM_META = {
 
 const TEAM_ORDER = Object.keys(TEAM_META);
 
+// The teams' codes in core (GET /v1/teams/{team}/members): the slug in capitals.
+export const TEAM_CODES = TEAM_ORDER.map((slug) => slug.toUpperCase());
+
+/** A team's code in core, from its slug. */
+export const teamCode = (slug) => String(slug ?? "").toUpperCase();
+
 function teamFromItem(item) {
   const meta = TEAM_META[item.slug] ?? {};
   const data = item.data ?? {};
