@@ -15,6 +15,7 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { SectionDivider } from "@/components/ui/SectionDivider";
 import { cn } from "@/lib/utils";
 import { extractDominantColor } from "@/lib/color-extractor";
+import { webUrl } from "@/lib/web-url";
 import { ReadyImage } from "@/components/ui/ReadyImage";
 import type { RGB } from "@/lib/data/types";
 import type { PastEvent } from "@/lib/core-public";
@@ -46,6 +47,7 @@ function FeaturedEventSpotlight({
 }) {
   const countdown = useCountdown(event.date || null);
   const eventDate = parseEventDate(event.date);
+  const url = webUrl(event.url);
 
   if (!countdown || countdown.isPast || !eventDate) return null;
 
@@ -155,7 +157,7 @@ function FeaturedEventSpotlight({
               ))}
             </div>
 
-            {event.url && (
+            {url && (
               <span
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors duration-300"
                 style={{
@@ -186,9 +188,9 @@ function FeaturedEventSpotlight({
       )}
       style={{ transitionDelay: "100ms" }}
     >
-      {event.url ? (
+      {url ? (
         <a
-          href={event.url}
+          href={url}
           target="_blank"
           rel="noopener noreferrer"
           className="block cursor-pointer"
@@ -471,6 +473,7 @@ export default function EventsSection({
                 const categories = parseCategories(event.category);
                 const tags = parseTags(event.tags);
                 const eventDate = parseEventDate(event.date);
+                const url = webUrl(event.url);
 
                 const containerStyle = {
                   transitionDuration: "700ms",
@@ -604,9 +607,9 @@ export default function EventsSection({
                         <div
                           className="flex items-start justify-between gap-3 mb-3 cursor-pointer group/header"
                           onClick={() =>
-                            event.url &&
+                            url &&
                             window.open(
-                              event.url,
+                              url,
                               "_blank",
                               "noopener,noreferrer",
                             )
@@ -618,7 +621,7 @@ export default function EventsSection({
                           >
                             {event.title}
                           </h3>
-                          {event.url && (
+                          {url && (
                             <ArrowUpRight
                               className="shrink-0 transition-all duration-300 mt-1 text-white/60 group-hover/header:text-[rgb(var(--c-bright))] group-hover/header:translate-x-1 group-hover/header:-translate-y-1"
                               style={arrowStyle}
