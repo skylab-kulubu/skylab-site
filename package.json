@@ -15,7 +15,7 @@
     "@skylab-kulubu/inscribed-auth": "^0.3.1",
     "@skylab-kulubu/skylcn-ui": "https://github.com/skylab-kulubu/skylcn-ui/releases/download/v0.3.0-onizleme.1/skylab-kulubu-skylcn-ui-0.3.0-onizleme.1.tgz",
     "clsx": "^2.1.1",
-    "framer-motion": "^14.12.0",
+    "framer-motion": "^15.0.3",
     "inscribed": "^5.2.0",
     "lucide-react": "^1.61.0",
     "next": "~16.4.6",
