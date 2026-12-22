@@ -15,6 +15,7 @@ import {
   type OrganizerLogo,
   type TicketCheckIn,
 } from "@/lib/ticket-check-ins";
+import { ReadyImage } from "@/components/ui/ReadyImage";
 import styles from "./WelcomeAtDoor.module.css";
 
 type Props = {
@@ -183,7 +184,7 @@ export default function WelcomeAtDoor({
           {organizer ? (
             <p className={styles.organizer}>
               {organizerLogo ? (
-                <Image className={styles.teamLogo} src={organizerLogo.src} alt="" width={28} height={28} />
+                <ReadyImage className={styles.teamLogo} src={organizerLogo.src} alt="" width={28} height={28} />
               ) : null}
               <span>{organizer}</span>
             </p>

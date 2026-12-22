@@ -5,8 +5,10 @@
 //   never writes it back into its HTML as markup.
 // - Addresses core sends (the ticket's QR, PDF, cover, map) load only over https,
 //   from core itself or the club's media hosts; javascript:, data: and the like never.
-// - Links the CMS editors type (menus, footer, Board, events, sites) are rendered as
-//   they are: they rely on React refusing javascript: URLs, pinned here.
+// - Links the CMS editors type to other sites (Board, events, sites) are used only when
+//   they are http(s) addresses (src/lib/web-url.ts). Menus and the footer may hold paths
+//   on this site, so they are rendered as they are and rely on React refusing
+//   javascript: URLs, pinned here.
 // - Rich text from the CMS reaches the page only through the sanitizer.
 
 import assert from "node:assert/strict";
@@ -21,7 +23,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { GET as signInPage } from "../src/app/api/signin/route.ts";
-import { richTextHtml } from "../src/lib/rich-text.ts";
 import { coverUrl, mapsLink, parseTicket, ticketView, trustedUrl } from "../src/lib/ticket-page.ts";
 
 const SITE = "https://site.test";
@@ -176,11 +177,22 @@ test("plain http from anywhere but core itself is refused", () => {
 // --- Links the CMS editors type --------------------------------------------------------
 
 test("React still refuses a javascript: link, which the CMS's links rely on", () => {
-  // Header, Footer, Board, Events and Sites render the CMS's link fields as href unchecked.
+  // Header and Footer render the CMS's link fields as href unchecked.
   for (const href of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "java\tscript:alert(1)"]) {
     const html = renderToStaticMarkup(createElement("a", { href }, "x"));
     assert.doesNotMatch(html, /alert\(1\)/, href);
     assert.match(html, /React has blocked a javascript: URL/, href);
+  }
+});
+
+test("Board, events and sites take a link from the CMS only through webUrl", () => {
+  const read = (name) => readFileSync(new URL(`../src/components/sections/${name}.tsx`, import.meta.url), "utf8");
+  // Board cards get their links from boardLinks, which keeps only http(s) addresses.
+  assert.doesNotMatch(read("BoardSection"), /member\.(linkedin|github|twitter|instagram)/);
+  for (const [name, item] of [["EventsSection", "event"], ["SitesSection", "site"]]) {
+    const source = read(name);
+    assert.match(source, new RegExp(`webUrl\\(${item}\\.url\\)`), name);
+    assert.equal(source.match(new RegExp(`${item}\\.url`, "g")).length, source.match(new RegExp(`webUrl\\(${item}\\.url\\)`, "g")).length, name);
   }
 });
 
@@ -196,6 +208,7 @@ test("every link the CMS can fill that opens a new tab gives the new page no han
 
 // --- Rich text from the CMS --------------------------------------------------------------
 
+// What the sanitizer keeps and removes: test/cms-sanitizer.test.mjs.
 test("rich text from the CMS reaches the page only through the sanitizer", () => {
   const raw = [];
   let sanitized = 0;
@@ -208,30 +221,6 @@ test("rich text from the CMS reaches the page only through the sanitizer", () =>
   }
   assert.deepEqual(raw, []);
   assert.ok(sanitized >= 2, "the Teams and Events descriptions");
-});
-
-test("the sanitizer keeps an editor's formatting and drops what would run", () => {
-  assert.equal(
-    richTextHtml('<p>Proje <strong>geliştiriyoruz</strong>, <a href="https://yildizskylab.com">site</a><br></p>'),
-    '<p>Proje <strong>geliştiriyoruz</strong>, <a href="https://yildizskylab.com">site</a><br></p>',
-  );
-  for (const hostile of [
-    "<img src=x onerror=alert(1)>",
-    "<script>alert(1)</script>",
-    '<a href="javascript:alert(1)">x</a>',
-    '<a href=" JaVaScRiPt:alert(1)">x</a>',
-    '<svg><script>alert(1)</script></svg>',
-    '<iframe src="https://evil.example"></iframe>',
-    '<div onmouseover="alert(1)">x</div>',
-    '<form action="https://evil.example"><input name="q"></form>',
-    '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>',
-  ]) {
-    const html = richTextHtml(hostile);
-    assert.doesNotMatch(html, /<script|onerror|onmouseover|javascript:|<iframe|alert\(1\)<\/script/i, hostile);
-  }
-  assert.equal(richTextHtml(undefined), "");
-  assert.equal(richTextHtml(null), "");
-  assert.equal(richTextHtml({ html: "<b>x</b>" }), "");
 });
 
 function sourceFiles(dir = new URL("../src", import.meta.url).pathname) {

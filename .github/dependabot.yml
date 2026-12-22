@@ -1,3 +1,5 @@
+# Major updates of images and actions come in their own grouped pull request,
+# apart from the minor and patch updates, so a major jump is never merged by accident.
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -19,3 +21,38 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+  # The Dockerfile's base images (tag and digest), weekly, in one grouped PR.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-images:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      docker-images-major:
+        patterns:
+          - "*"
+        update-types:
+          - "major"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      github-actions-major:
+        patterns:
+          - "*"
+        update-types:
+          - "major"
+    commit-message:
+      prefix: "ci"

@@ -3,6 +3,8 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // No X-Powered-By: Next.js on any answer (it tells a scanner what to try).
+  poweredByHeader: false,
   // Core's API host for the CMS image bridge (src/app/api/cms-media). The
   // image build sets API_BASE_URL per environment; the running site has no
   // API_BASE_URL of its own, so the value is fixed at build time.
@@ -12,20 +14,42 @@ const nextConfig: NextConfig = {
   // (several MB each), so the image optimizer resizes them to what the page shows.
   // SVG logos have no file extension on the CDN, so they pass through the optimizer unchanged.
   images: {
+    // No query on either kind of address: each distinct one is resized and cached anew.
     remotePatterns: [
-      { protocol: "https", hostname: "cdn.yildizskylab.com" },
-      { protocol: "https", hostname: "sandbox-cdn.yildizskylab.com" },
+      { protocol: "https", hostname: "cdn.yildizskylab.com", search: "" },
+      { protocol: "https", hostname: "sandbox-cdn.yildizskylab.com", search: "" },
     ],
+    localPatterns: [{ pathname: "/img/**", search: "" }],
     dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     qualities: [50, 75],
     minimumCacheTTL: 60 * 60 * 24 * 7,
+    // The widest copy is also every <img>'s plain `src`, the one crawlers ask for. No image
+    // is shown wider than 800px on a desktop, so 1920 also covers 2x screens. Next.js's
+    // default goes up to 3840, and one copy that wide could take the server's whole memory.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    // A larger original is refused (413) instead of read into memory.
+    maximumResponseBody: 20_000_000,
+  },
+  // What resizing one image may cost the server. An image with more pixels (a 24 MP phone
+  // photo still fits) is served as it is. One libvips thread per image, no operation cache.
+  experimental: {
+    imgOptMaxInputPixels: 25_000_000,
+    imgOptConcurrency: 1,
+    imgOptOperationCache: false,
   },
   async headers() {
     return [
       {
-        source: "/img/:path*",
+        // Not the ready copies (below): they are what the pages show, so image search may
+        // list them, as it could the image optimizer's copies.
+        source: "/img/:path((?!hazir/).*)",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+      {
+        // Ready copies (scripts/ready-copies.mjs): a file's name changes with its content.
+        source: "/img/hazir/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       {
         // The door check-in page carries a short-lived door token in its address:

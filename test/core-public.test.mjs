@@ -2,12 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  boardCardView,
-  boardPeople,
   calendarUrls,
   coreOrigin,
   readRoster,
-  sameName,
   teamPeople,
 } from "../src/lib/core-public.ts";
 import { TEAM_CODES, teamCode } from "../src/components/sections/teams/fromCollection.js";
@@ -25,50 +22,15 @@ test("the calendar is subscribed to over webcal and downloaded over https", () =
   });
 });
 
-test("a card's name matches core's whatever the case, accents or a middle name", () => {
-  assert.ok(sameName("Yusuf Açmacı", "YUSUF ACMACI"));
-  assert.ok(sameName("İrem  Şahin", "irem sahin"));
-  assert.ok(sameName("Ada Lovelace", "Ada Augusta Lovelace"));
-  assert.ok(!sameName("Ada Lovelace", "Ada Byron"));
-  assert.ok(!sameName("", "Ada Lovelace"));
-});
-
 const roster = {
-  team: "YK",
+  team: "WEBLAB",
   count: 3,
   members: [
     { firstName: "Ada", lastName: "Lovelace", linkedin: "https://linkedin.com/in/ada", leader: true },
-    // A Board member who objects: on the Board's roster by name alone
     { firstName: "Grace", lastName: "Hopper" },
     { firstName: "Alan", lastName: "Turing", profilePictureUrl: "https://cdn.example/a.jpg" },
   ],
 };
-
-test("a Board card shows its photo and links only for whom core lists in full", () => {
-  const people = boardPeople(roster);
-  assert.deepEqual(boardCardView("Ada Lovelace", people), { full: true, listed: true });
-  assert.deepEqual(boardCardView("Grace Hopper", people), { full: false, listed: true });
-  // Not on core's roster (left the Board, or a name core does not know): name and duty only
-  assert.deepEqual(boardCardView("Linus Torvalds", people), { full: false, listed: false });
-  // Core could not be read, or the board is not listed: name and duty only
-  assert.deepEqual(boardCardView("Ada Lovelace", null), { full: false, listed: false });
-});
-
-test("two people sharing a first and last word never lend one's photo to the other", () => {
-  const people = boardPeople({
-    team: "YK",
-    count: 2,
-    members: [
-      { firstName: "Ahmet Can", lastName: "Yılmaz", linkedin: "https://linkedin.com/in/ac" },
-      // Objects: on the Board's roster by name alone
-      { firstName: "Ahmet", lastName: "Yılmaz" },
-    ],
-  });
-  assert.deepEqual(boardCardView("Ahmet Yılmaz", people), { full: false, listed: true });
-  assert.deepEqual(boardCardView("Ahmet Can Yılmaz", people), { full: true, listed: true });
-  // A card that only matches both by first and last word: in full only if both are
-  assert.deepEqual(boardCardView("Ahmet Mehmet Yılmaz", people), { full: false, listed: true });
-});
 
 test("a team listed by its leaders alone shows no member count", () => {
   assert.equal(teamPeople({ ...roster, leadersOnly: true }).count, null);

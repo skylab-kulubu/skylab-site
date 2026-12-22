@@ -183,17 +183,17 @@ test("an SVG the image optimizer hands on cannot run script", () => {
 
 test("the image optimizer loads only from the club's media hosts", () => {
   const config = read("next.config.ts");
-  const patterns = [...config.matchAll(/\{ protocol: "(\w+)", hostname: "([^"]+)" \}/g)].map((m) => `${m[1]}://${m[2]}`);
-  assert.deepEqual(patterns.sort(), ["https://cdn.yildizskylab.com", "https://sandbox-cdn.yildizskylab.com"]);
+  const hosts = [...config.matchAll(/hostname: "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(hosts.sort(), ["cdn.yildizskylab.com", "sandbox-cdn.yildizskylab.com"]);
+  // https only, and no query: each distinct address is resized and cached anew.
+  const patterns = [...config.matchAll(/\{ protocol: "https", hostname: "([^"]+)", search: "" \}/g)];
+  assert.equal(patterns.length, hosts.length);
+  assert.match(config, /localPatterns: \[\{ pathname: "\/img\/\*\*", search: "" \}\]/);
 });
 
-test(
-  "no answer names the framework (X-Powered-By)",
-  { todo: "next.config.ts does not set poweredByHeader: false; fixed in its own PR" },
-  () => {
-    assert.match(read("next.config.ts"), /poweredByHeader:\s*false/);
-  },
-);
+test("no answer names the framework (X-Powered-By)", () => {
+  assert.match(read("next.config.ts"), /poweredByHeader:\s*false/);
+});
 
 test("the middleware overwrites any x-pathname a visitor sends", () => {
   const source = read("src/middleware.ts");
@@ -201,10 +201,11 @@ test("the middleware overwrites any x-pathname a visitor sends", () => {
   assert.doesNotMatch(source, /headers\.get\("x-pathname"\)/);
 });
 
-test("the CMS image bridge forwards only the editor's token and the upload's type to core", () => {
-  const source = read("src/app/api/cms-media/route.ts");
-  const forwarded = source.match(/for \(const name of (\[[^\]]*\])\)/);
-  assert.ok(forwarded, "the bridge names the headers it forwards");
-  assert.deepEqual(JSON.parse(forwarded[1]), ["authorization", "content-type"]);
-  assert.doesNotMatch(source, /cookie/i);
+test("the CMS image bridge forwards only the editor's token and the upload to core", () => {
+  const bridge = read("src/app/api/cms-media/route.ts");
+  assert.deepEqual([...bridge.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name), ["authorization"]);
+  assert.doesNotMatch(bridge, /request\.headers(?!\.get\()/);
+  const upload = read("src/lib/core-media.ts");
+  assert.match(upload, /headers: authorization \? \{ authorization \} : \{\},/);
+  assert.doesNotMatch(bridge + upload, /cookie/i);
 });

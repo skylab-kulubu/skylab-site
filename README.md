@@ -67,8 +67,9 @@ Without `CMS_URL` the server reads the sandbox CMS directly, which is enough for
 The home page's server reads core without a sign-in (`src/lib/core-public.ts`; core-backend `docs/team-page-consent.md`, `docs/public-events.md`), from `CORE_API_ORIGIN` (the image's `API_BASE_URL`):
 
 - **Teams:** each Ar-Ge team's leaders and member count from `GET /v1/teams/{CODE}/members` (`/leaders` for a team that lists only its leaders). A member who objects to the team pages (Account Center › Ekip sayfaları) is not in it, so not on the site either.
-- **Board (Yönetim / Denetim):** the cards' names and duties stay the CMS's; a card shows its photo and links only for a person core's `GET /v1/teams/YK/members` (and `DK`) lists in full. A Board member who objects is on the YK roster by name alone, so the card keeps its name and duty only; so does any card core does not list in full, and every card while core cannot be read or does not list the board (DK is not listed today). Editors see which cards show their name alone.
 - **Past Events:** `GET /v1/events?period=past&limit=6`, under Etkinliklerimiz, with the calendar feed `/v1/public/events.ics` (webcal:// to subscribe, the file over https).
+
+The Board cards (Yönetim / Denetim) are not read from core: each shows the name, duty, photo and links the editor entered in the CMS (`board.management`, `board.supervision`).
 
 Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 3 seconds; requests that arrive together share one read.
 
@@ -102,6 +103,15 @@ A certificate's PDF opens on the club's address, `/sertifika/{serial}.pdf`, besi
 - The route asks core's `GET /v1/certificates/verify/{serial}/pdf` and streams it on: `application/pdf`, `inline` with the file name `SKYLAB-sertifika-{serial}.pdf`, `Cache-Control: no-store` unless core sends its own, `nosniff`, `noindex`, no Referer. Core decides every time, so a revoked certificate is `404` at once.
 - A serial that is not 16 or 32 hex characters is `404` without asking core. Core's `404`, `410` and `429` pass through as they are; core gets 15 seconds (`504` past them), core down or anything else is `502`. A compressed answer is handed on without its `Content-Length` (fetch decodes the body).
 - Core is asked as for `/bilet`: over `CORE_INTERNAL_URL` when set, with the visitor's address as `X-Forwarded-For`, since core limits its public certificate routes per client. Core's own PDF address keeps working for the links already sent.
+
+## Mobile app files (`/.well-known/`)
+
+The club's mobile app (SkyApp) opens the door QR (`/kapi/…`), the ticket page (`/bilet/…`) and a certificate (`/sertifika/…`) when the person has it installed; every other address of the site, and the certificate's PDF, stays in the browser. The app may also use the passkeys made on this site. All values are in `src/lib/app-links.ts`; `test/app-links.test.mjs` and `e2e/app-links.spec.mjs` guard them.
+
+- `/.well-known/apple-app-site-association` (iOS Universal Links and `webcredentials`): app ID `4XC9R339XQ.com.yildizskylab.skyapp`.
+- `/.well-known/assetlinks.json` (Android App Links and passkeys, package `com.yildizskylab.app`): `404` until the two SHA-256 fingerprints, the upload key's and Google Play's app signing key's, are filled in `ANDROID_SIGNING_FINGERPRINTS`. A malformed one fails the unit tests.
+- Both are answered by routes, `200` with `application/json` and no redirect, as the phones require. A change reaches phones within a day or so (Apple's CDN fetches the file again on its own schedule).
+- On iPhone, Safari shows the app's banner on top of every page (`apple-itunes-app`, App Store number `6814198138`, set in `src/app/layout.tsx`); the app gets the page's address, without its query, when it is opened from there.
 
 ## skylcn-ui pages (`/kapi`, `/sertifika`, `/bilet`)
 
