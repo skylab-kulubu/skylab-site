@@ -210,12 +210,12 @@ test("every link the CMS can fill that opens a new tab gives the new page no han
 
 // What the sanitizer keeps and removes: test/cms-sanitizer.test.mjs.
 test("rich text from the CMS reaches the page only through the sanitizer", () => {
+  // Every __html, written in the JSX or in an object handed to it, is richTextHtml's result.
   const raw = [];
   let sanitized = 0;
   for (const file of sourceFiles()) {
-    const source = readFileSync(file, "utf8");
-    for (const match of source.matchAll(/dangerouslySetInnerHTML=\{\{([\s\S]*?)\}\}/g)) {
-      if (/richTextHtml\(/.test(match[1])) sanitized++;
+    for (const match of readFileSync(file, "utf8").matchAll(/\b__html\b(["']?\s*:\s*richTextHtml\()?/g)) {
+      if (match[1]) sanitized++;
       else raw.push(file.replace(/^.*\/src\//, "src/"));
     }
   }
@@ -228,7 +228,7 @@ function sourceFiles(dir = new URL("../src", import.meta.url).pathname) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) files.push(...sourceFiles(path));
-    else if (/\.(tsx|jsx)$/.test(name)) files.push(path);
+    else if (/\.[jt]sx?$/.test(name)) files.push(path);
   }
   return files;
 }

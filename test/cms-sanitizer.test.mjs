@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import DOMPurify from "isomorphic-dompurify";
 
-import { richTextHtml } from "../src/lib/rich-text.ts";
+import { KEPT_CHARACTERS, KEPT_TEXTS, richTextHtml } from "../src/lib/rich-text.ts";
 
 test("markup the editor writes is kept as it is", () => {
   for (const html of [
@@ -57,4 +57,40 @@ test("unclosed and misnested markup comes out well formed", () => {
 
 test("a value that is not text is written as nothing", () => {
   for (const value of [undefined, null, "", { html: "<b>x</b>" }]) assert.equal(richTextHtml(value), "");
+});
+
+// How many times the library cleans something while `run` runs.
+function cleanings(t, run) {
+  const spy = t.mock.method(DOMPurify, "sanitize");
+  run();
+  const count = spy.mock.callCount();
+  spy.mock.restore();
+  return count;
+}
+
+test("a text is cleaned once; an edited one is cleaned again", (t) => {
+  const text = '<p onclick="alert(1)">bir kez</p>';
+  assert.equal(cleanings(t, () => richTextHtml(text)), 1);
+  assert.equal(cleanings(t, () => assert.equal(richTextHtml(text), "<p>bir kez</p>")), 0);
+  assert.equal(cleanings(t, () => assert.equal(richTextHtml(`${text}!`), "<p>bir kez</p>!")), 1);
+});
+
+test("only the latest results are kept", (t) => {
+  const text = (n) => `<p>sıra ${n}</p>`;
+  for (let n = 0; n <= KEPT_TEXTS; n++) richTextHtml(text(n));
+  assert.equal(cleanings(t, () => richTextHtml(text(1))), 0, "within the limit");
+  assert.equal(cleanings(t, () => richTextHtml(text(0))), 1, "the oldest one went");
+});
+
+test("long texts are kept up to a total length", (t) => {
+  // Text and result together: three fit, the fourth pushes the first out.
+  const long = (letter) => letter.repeat(Math.floor(KEPT_CHARACTERS / 7));
+  for (const letter of ["a", "b", "c", "d"]) richTextHtml(long(letter));
+  assert.equal(cleanings(t, () => ["b", "c", "d"].forEach((letter) => richTextHtml(long(letter)))), 0);
+  assert.equal(cleanings(t, () => richTextHtml(long("a"))), 1);
+
+  const tooLong = "x".repeat(KEPT_CHARACTERS);
+  assert.equal(richTextHtml(tooLong), tooLong);
+  assert.equal(cleanings(t, () => richTextHtml(tooLong)), 1, "never kept");
+  assert.equal(cleanings(t, () => richTextHtml(long("a"))), 0, "and pushes nothing out");
 });
