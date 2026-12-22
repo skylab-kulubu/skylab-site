@@ -117,7 +117,24 @@ export type PublicTicket = {
   themeAccent: string | null;
   // theme.key: the Event's look.
   theme: TicketTheme;
+  // The Event's id, read out of the Ticket QR; null without one.
+  eventId: string | null;
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The `evt` claim of the Ticket QR (core-backend docs/ticket-qr.md): core's
+// answer names the Event nowhere else. Only read, not verified: the page uses
+// it to pick the saved ticket at the door, and core checks the ticket itself.
+export function eventIdFromQr(qrToken: unknown): string | null {
+  if (typeof qrToken !== "string") return null;
+  try {
+    const claims = JSON.parse(Buffer.from(qrToken.split(".")[1] ?? "", "base64url").toString("utf8"));
+    return typeof claims?.evt === "string" && UUID.test(claims.evt) ? claims.evt.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const optionalText = (value: unknown) => text(value) || null;
@@ -153,6 +170,7 @@ export function parseTicket(body: unknown): PublicTicket | null {
     themeAccent:
       raw.theme && typeof raw.theme === "object" ? optionalText((raw.theme as Record<string, unknown>).accent) : null,
     theme: themeKey(raw.theme),
+    eventId: eventIdFromQr(raw.qrToken),
   };
 }
 

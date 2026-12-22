@@ -153,6 +153,15 @@ const PAGES = [
     ready: (page) => visible(page.getByLabel("E-posta adresiniz")),
   },
   {
+    name: "door, ticket of this device",
+    path: `/bilet/${fixtures.ticket.atDoor}`,
+    ready: async (page) => {
+      await page.waitForFunction(() => localStorage.getItem("skylab.kapi.bilet.v1"));
+      await page.goto(`/kapi/${fixtures.session}?dq=${fixtures.doorToken}`);
+      await visible(page.getByRole("button", { name: "Deniz Ö. olarak giriş yap" }));
+    },
+  },
+  {
     name: "door, no registration for the e-mail",
     path: `/kapi/${fixtures.session}?dq=${fixtures.doorToken}`,
     ready: async (page) => {

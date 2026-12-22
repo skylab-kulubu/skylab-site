@@ -227,3 +227,9 @@ test("no ticket for the address: it is repeated and the guest is sent to the doo
   assert.doesNotMatch(message.detail, /https?:|form/i);
   assert.match(messageFor("no-ticket").detail, /^Bu e-posta adresi ile/);
 });
+
+test("a check-in with the ticket of this device names its holder", () => {
+  assert.equal(messageFor("checked-in", null, null, "Ayşe Y.").title, "Ayşe Y. olarak girişiniz alındı");
+  assert.equal(messageFor("already-checked-in", null, null, "Ayşe Y.").title, "Ayşe Y. olarak girişiniz zaten alınmış");
+  assert.equal(messageFor("checked-in").title, "Girişiniz alındı");
+});
