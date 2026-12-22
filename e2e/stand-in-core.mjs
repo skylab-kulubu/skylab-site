@@ -53,6 +53,8 @@ function ticket(key) {
   switch (key) {
     case fixtures.ticket.atDoor: // within the door's hours: the card opens on its QR
       return { ...base, state: "active", eventStart: new Date(now + hour).toISOString(), eventEnd: new Date(now + 4 * hour).toISOString() };
+    case fixtures.ticket.coOrganized: // at the door too, with Co-organizer teams
+      return { ...ticket(fixtures.ticket.atDoor), coOrganizerNames: fixtures.coOrganizerNames };
     case fixtures.ticket.later: // next month: the card opens on its cover side
       return { ...base, state: "active", eventStart: new Date(now + 30 * 24 * hour).toISOString(), eventEnd: new Date(now + 30 * 24 * hour + 3 * hour).toISOString() };
     case fixtures.ticket.cancelled:
@@ -74,6 +76,7 @@ function certificate(serial) {
     attendance: { attended: 2, total: 2, programMinutes: 300 },
   };
   if (serial === fixtures.certificate.valid) return { ...base, status: "valid", pdfUrl: `/v1/certificates/verify/${serial}/pdf` };
+  if (serial === fixtures.certificate.coOrganized) return { ...base, status: "valid", coOrganizerNames: fixtures.coOrganizerNames };
   if (serial === fixtures.certificate.revoked) return { ...base, status: "revoked", revokedAt: "2026-11-20T10:00:00Z" };
   return null;
 }

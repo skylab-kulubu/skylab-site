@@ -157,6 +157,11 @@ export default function TicketCard({ view }: { view: TicketView }) {
                   <span>{view.organizer}</span>
                   <SkylabMark size={22} />
                 </div>
+                {view.coOrganizers ? (
+                  <div className={styles.backTop}>
+                    <span>Ortak düzenleyen: {view.coOrganizers}</span>
+                  </div>
+                ) : null}
                 <h1 className={styles.backTitle}>{view.eventName}</h1>
                 {view.back ? <WhenLine when={view.back} className={styles.backWhen} /> : null}
                 {view.venue ? <p className={styles.venue}>{view.venue}</p> : null}
