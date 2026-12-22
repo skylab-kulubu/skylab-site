@@ -35,9 +35,9 @@ import {
 } from "@/lib/door-ticket-memory";
 import { suggestEmailFix } from "@/lib/email-typo";
 
-// `email` is the address this answer is about, or null when none was sent (the
-// ticket on this device was, or nothing yet).
-type Result = { outcome: CheckInOutcome; retryAfter: number | null; email: string | null; byTicket?: boolean };
+// What this answer is about: the `email` sent, or the holder's `name` on the
+// ticket sent instead. Both null before any was sent.
+type Result = { outcome: CheckInOutcome; retryAfter: number | null; email: string | null; name: string | null };
 
 const apiBase = coreApiBase(process.env.NODE_ENV, process.env.CORE_API_ORIGIN);
 
@@ -106,8 +106,8 @@ export default function GuestCheckIn({
   const [returned, setReturned] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(() => {
-    if (!doorToken) return { outcome: "scan-required", retryAfter: null, email: null };
-    if (sessionMissing) return { outcome: "qr-invalid", retryAfter: null, email: null };
+    if (!doorToken) return { outcome: "scan-required", retryAfter: null, email: null, name: null };
+    if (sessionMissing) return { outcome: "qr-invalid", retryAfter: null, email: null, name: null };
     return null;
   });
   const resultRef = useRef<HTMLDivElement>(null);
@@ -133,17 +133,18 @@ export default function GuestCheckIn({
     void checkIn({ email: email.trim() });
   }
 
-  async function checkIn(who: { email: string } | { ticketKey: string }) {
+  async function checkIn(who: { email: string } | RememberedTicket) {
     if (locked || !doorToken) return;
     setSending(true);
     const address = "email" in who ? who.email : null;
-    const byTicket = address === null;
+    const name = "name" in who ? who.name : null;
+    const identity = "email" in who ? { email: who.email } : { ticketKey: who.key };
     let next: Result;
     try {
       const response = await fetch(guestCheckInUrl(apiBase, sessionId), {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/problem+json, application/json" },
-        body: JSON.stringify({ ...who, doorToken }),
+        body: JSON.stringify({ ...identity, doorToken }),
         cache: "no-store",
         credentials: "omit",
         referrerPolicy: "no-referrer",
@@ -155,10 +156,10 @@ export default function GuestCheckIn({
         outcome: outcomeFor(response.status, code, reason),
         retryAfter: retryAfterSeconds(response.headers.get("Retry-After")),
         email: address,
-        byTicket,
+        name,
       };
     } catch {
-      next = { outcome: "network", retryAfter: null, email: address, byTicket };
+      next = { outcome: "network", retryAfter: null, email: address, name };
     }
     // Only a check-in core took saves the address. Any other answer, "no ticket"
     // included, leaves the remembered one alone: the guest picks another below.
@@ -167,7 +168,7 @@ export default function GuestCheckIn({
       memoryChanged();
     }
     // A ticket core refused is not offered again; the form takes over.
-    if (byTicket && eventId && forgetsTicket(next.outcome)) {
+    if (name !== null && eventId && forgetsTicket(next.outcome)) {
       forgetTicket(deviceStorage(), eventId, Date.now());
       memoryChanged();
       setTyping(true);
@@ -206,22 +207,24 @@ export default function GuestCheckIn({
     setTyping(true);
   }
 
-  // "Başka biriyim": the ticket on this device is not this guest's.
+  // "Başka biriyim": the ticket on this device is not this guest's. The
+  // remembered e-mail may be: offer it, else ask for one.
   function notMyTicket() {
     if (eventId) forgetTicket(deviceStorage(), eventId, Date.now());
     memoryChanged();
     setResult(null);
-    setTyping(true);
+    setReturned(remembered !== null);
+    setTyping(remembered === null);
   }
 
   // Final answers read the same either way; a refused ticket has its own words,
   // and does not blame the e-mail nobody typed yet.
-  const ticketRefused = Boolean(result?.byTicket && forgetsTicket(result.outcome) && !isFinal(result.outcome));
+  const ticketRefused = Boolean(result?.name && forgetsTicket(result.outcome) && !isFinal(result.outcome));
   const message = !result
     ? null
     : ticketRefused
       ? TICKET_REFUSED
-      : messageFor(result.outcome, result.retryAfter, result.email);
+      : messageFor(result.outcome, result.retryAfter, result.email, result.name);
   const suggestion = result?.outcome === "no-ticket" && result.email ? suggestEmailFix(result.email) : null;
   const view = result ? presentationFor(result.outcome) : null;
 
@@ -290,7 +293,7 @@ export default function GuestCheckIn({
             className="h-auto min-h-11 w-full py-2.5 whitespace-normal"
             disabled={locked}
             pending={sending}
-            onClick={() => void checkIn({ ticketKey: ticket.key })}
+            onClick={() => void checkIn(ticket)}
           >
             <span className="min-w-0 text-center [overflow-wrap:anywhere]">
               {sending ? "Gönderiliyor…" : `${ticket.name} olarak giriş yap`}

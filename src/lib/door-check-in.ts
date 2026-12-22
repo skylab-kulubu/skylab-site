@@ -188,23 +188,25 @@ export const TICKET_REFUSED: OutcomeMessage = {
 };
 
 // `email` is the address the check-in was tried with; a "no ticket" answer
-// repeats it, so the guest sees what they typed.
+// repeats it, so the guest sees what they typed. `name` is the holder's on the
+// ticket it was tried with, so a check-in with somebody else's is noticed.
 export function messageFor(
   outcome: CheckInOutcome,
   retryAfter: number | null = null,
   email: string | null = null,
+  name: string | null = null,
 ): OutcomeMessage {
   switch (outcome) {
     case "checked-in":
       return {
         tone: "success",
-        title: "Girişiniz alındı",
+        title: name ? `${name} olarak girişiniz alındı` : "Girişiniz alındı",
         detail: "Etkinliğe hoş geldiniz. Bu sayfayı kapatabilirsiniz.",
       };
     case "already-checked-in":
       return {
         tone: "info",
-        title: "Girişiniz zaten alınmış",
+        title: name ? `${name} olarak girişiniz zaten alınmış` : "Girişiniz zaten alınmış",
         detail: "Bu oturuma girişiniz daha önce kaydedildi. Yeniden bir şey yapmanız gerekmiyor.",
       };
     case "invalid-email":

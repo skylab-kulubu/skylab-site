@@ -22,6 +22,9 @@ const PNG = Buffer.from(
 );
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
+// Each Session's day; a door in fixtures.doors has its own, named after it.
+const DAYS = { [fixtures.session]: fixtures.eventDay, ...Object.fromEntries(Object.values(fixtures.doors).map((id) => [id, id])) };
+
 // A Ticket QR as core signs it, without a real signature: the site only reads `evt`.
 const QR_TOKEN = ["{}", JSON.stringify({ sub: fixtures.session, evt: fixtures.event, qv: 1 }), "not-signed"]
   .map((part) => Buffer.from(part).toString("base64url"))
@@ -153,11 +156,20 @@ const server = createServer(async (req, res) => {
     }
   }
 
+  if (path === `/v1/event-days/${fixtures.doors.dayFails}`) return json(res, 500, { status: 500 });
+  if (path === `/v1/event-days/${fixtures.doors.otherEvent}`) {
+    return json(res, 200, { id: fixtures.doors.otherEvent, eventId: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e" });
+  }
+  if (path === `/v1/event-days/${fixtures.doors.daySlow}`) {
+    // The right Event, but after the page has stopped waiting for it.
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    return json(res, 200, { id: fixtures.doors.daySlow, eventId: fixtures.event });
+  }
   if (path === `/v1/event-days/${fixtures.eventDay}`) return json(res, 200, { id: fixtures.eventDay, eventId: fixtures.event });
 
   if ((match = path.match(/^\/v1\/sessions\/([0-9a-f-]{36})(\/check-in\/guest)?$/))) {
-    if (match[1] !== fixtures.session) return json(res, 404, { status: 404, code: "not_found" }, cors);
-    if (!match[2]) return json(res, 200, { id: match[1], title: "Açılış oturumu", eventDayId: fixtures.eventDay });
+    if (!DAYS[match[1]]) return json(res, 404, { status: 404, code: "not_found" }, cors);
+    if (!match[2]) return json(res, 200, { id: match[1], title: "Açılış oturumu", eventDayId: DAYS[match[1]] });
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const { email, ticketKey, doorToken } = JSON.parse(raw);

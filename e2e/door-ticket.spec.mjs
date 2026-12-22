@@ -37,7 +37,7 @@ test("the ticket opened on this device checks in with one tap", async ({ page })
   await expect(emailField(page)).toHaveCount(0);
   await expect(page).not.toHaveURL(new RegExp(`dq=|${fixtures.ticket.atDoor}`));
   await oneTap(page).click();
-  await expect(page.getByText("Girişiniz alındı")).toBeVisible();
+  await expect(page.getByText("Deniz Ö. olarak girişiniz alındı")).toBeVisible();
   expect(bodies).toEqual([{ ticketKey: fixtures.ticket.atDoor, doorToken: fixtures.doorToken }]);
 });
 
@@ -51,6 +51,34 @@ test("Başka biriyim deletes the ticket and shows the e-mail form", async ({ pag
   await expect(emailField(page)).toBeVisible();
   await expect(oneTap(page)).toHaveCount(0);
 });
+
+test("Başka biriyim offers the remembered e-mail when there is one", async ({ page }) => {
+  await page.goto(DOOR);
+  await emailField(page).fill(fixtures.guestEmail);
+  await page.getByRole("button", { name: "Girişimi yap" }).click();
+  await expect(page.getByText("Girişiniz alındı")).toBeVisible();
+  await openTicket(page);
+  await page.goto(DOOR);
+  await page.getByRole("button", { name: "Başka biriyim" }).click();
+  await expect(page.getByRole("button", { name: `${fixtures.guestEmail} ile katıl` })).toBeFocused();
+  await expect(emailField(page)).toHaveCount(0);
+  expect(await saved(page)).toBeNull();
+});
+
+for (const [name, session] of [
+  ["core fails to name the Event", fixtures.doors.dayFails],
+  ["core names the Event too late", fixtures.doors.daySlow],
+  ["the door is another Event's", fixtures.doors.otherEvent],
+]) {
+  test(`${name}: the e-mail form comes, and the ticket stays on the device`, async ({ page }) => {
+    await openTicket(page);
+    await page.goto(`/kapi/${session}?dq=${fixtures.doorToken}`);
+    await expect(page.getByRole("heading", { name: "Açılış oturumu" })).toBeVisible();
+    await expect(emailField(page)).toBeVisible();
+    await expect(oneTap(page)).toHaveCount(0);
+    expect(await saved(page)).toContain(fixtures.ticket.atDoor);
+  });
+}
 
 test("a ticket core refuses is deleted and the e-mail form takes over", async ({ page }) => {
   await openTicket(page, fixtures.ticket.coOrganized); // the stand-in's door does not take it

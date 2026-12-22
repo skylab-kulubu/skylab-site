@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { forgetTicketKey, keepUntil, rememberTicket } from "@/lib/door-ticket-memory";
+import { forgetTicketKey, keepUntil, pruneRememberedTickets, rememberTicket } from "@/lib/door-ticket-memory";
 
 type Props = {
   ticketKey: string;
@@ -29,7 +29,7 @@ export default function RememberTicket({ ticketKey, eventId, name, active, refus
     if (refused) forgetTicketKey(storage, ticketKey, now);
     else if (active && eventId) {
       rememberTicket(storage, eventId, { key: ticketKey, name, until: keepUntil(eventStart, eventEnd, now) }, now);
-    }
+    } else pruneRememberedTickets(storage, now);
   }, [ticketKey, eventId, name, active, refused, eventStart, eventEnd]);
   return null;
 }
