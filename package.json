@@ -17,6 +17,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^14.12.0",
     "inscribed": "^5.2.0",
+    "isomorphic-dompurify": "^2.36.0",
     "lucide-react": "^1.61.0",
     "next": "~16.4.6",
     "next-auth": "^4.24.15",
