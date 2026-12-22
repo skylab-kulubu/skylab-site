@@ -98,6 +98,7 @@ export type PublicTicket = {
   venue: string;
   ownerTeam: string;
   organizerName: string;
+  coOrganizerNames: string;
   holderName: string;
   code: string;
   qrUrl: string | null;
@@ -136,6 +137,7 @@ export function parseTicket(body: unknown): PublicTicket | null {
     venue: text(raw.venue),
     ownerTeam: text(raw.ownerTeam),
     organizerName: text(raw.organizerName),
+    coOrganizerNames: coOrganizerNames(raw.coOrganizerNames),
     holderName: text(raw.holderName),
     code: text(raw.code),
     qrUrl: optionalText(raw.qrUrl),
@@ -297,6 +299,14 @@ export function organizerName(organizer: string, ownerTeam: string): string {
   return !team || ["YK", "DK", "ADMIN"].includes(team.toUpperCase()) ? CLUB_NAME : team;
 }
 
+// The Event's Co-organizer teams under the organizer: core's coOrganizerNames
+// as sent, one string of the teams shown outside the panel ("WEBLAB · Web
+// Geliştirme, ARTLAB"). Core leaves it out for none, as does an older core:
+// empty, and the page draws no line.
+export function coOrganizerNames(names: unknown): string {
+  return text(names);
+}
+
 const ISTANBUL = "Europe/Istanbul";
 const dayFormat = new Intl.DateTimeFormat("tr-TR", {
   timeZone: ISTANBUL,
@@ -436,6 +446,7 @@ export type TicketView = {
   theme: TicketTheme;
   eventName: string;
   organizer: string;
+  coOrganizers: string;
   front: When | null;
   back: When | null;
   venue: string;
@@ -457,6 +468,7 @@ export function ticketView(ticket: PublicTicket, coreApiOrigin: string | undefin
     theme: ticket.theme,
     eventName: ticket.eventName,
     organizer: organizerName(ticket.organizerName, ticket.ownerTeam),
+    coOrganizers: ticket.coOrganizerNames,
     front: frontWhen(ticket.eventStart),
     back: backWhen(ticket.eventStart, ticket.eventEnd),
     venue: ticket.venue,

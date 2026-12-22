@@ -11,6 +11,7 @@ import {
   cardColor,
   contrast,
   contrastWithWhite,
+  coOrganizerNames,
   coverUrl,
   findTicket,
   frontWhen,
@@ -305,6 +306,20 @@ test("the organizer is core's organizerName, else the club for its boards", () =
   for (const team of ["YK", "DK", "ADMIN", "yk", "", "  "]) assert.equal(organizerName("", team), club);
   assert.equal(organizerName("", " GECEKODU "), "GECEKODU");
   assert.equal(ticketView(parseTicket(answer({ ownerTeam: "YK", organizerName: undefined })), CORE, new Date()).organizer, club);
+});
+
+test("the co-organizers are core's coOrganizerNames as sent, none without it", () => {
+  const card = (extra) => ticketView(parseTicket(answer(extra)), CORE, new Date()).coOrganizers;
+  assert.equal(card({ coOrganizerNames: "ARTLAB" }), "ARTLAB");
+  assert.equal(card({ coOrganizerNames: " WEBLAB · Web Geliştirme, ARTLAB " }), "WEBLAB · Web Geliştirme, ARTLAB");
+  // Left out for none, and by an older core.
+  assert.equal(card(), "");
+  for (const none of [undefined, null, "", "  ", [], {}]) {
+    assert.equal(coOrganizerNames(none), "", JSON.stringify(none));
+    assert.equal(card({ coOrganizerNames: none }), "", JSON.stringify(none));
+  }
+  // The organizer stays the owner's alone.
+  assert.equal(ticketView(parseTicket(answer({ coOrganizerNames: "WEBLAB" })), CORE, new Date()).organizer, "AILAB");
 });
 
 // next.config.ts imports next/constants, which Node's ESM loader cannot resolve

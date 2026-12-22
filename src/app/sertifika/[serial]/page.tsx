@@ -15,7 +15,7 @@ import { attendanceLine, type CertificateAttendance } from "@/lib/certificate-at
 import { certificateLookupUrl } from "@/lib/certificate-lookup";
 import { certificatePdfPath } from "@/lib/certificate-pdf";
 import { SERIAL_PATTERN } from "@/lib/certificate-serial";
-import { organizerName } from "@/lib/ticket-page";
+import { coOrganizerNames, organizerName } from "@/lib/ticket-page";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +36,9 @@ type PublicCertificate = {
   ownerTeam: string;
   // Who organized it, as core names it (left out by an older core).
   organizerName?: string;
+  // The Co-organizer teams it was issued with (left out for none, for an
+  // older certificate and by an older core).
+  coOrganizerNames?: string;
   status: "valid" | "revoked";
   verifyUrl: string;
   pdfUrl?: string;
@@ -146,8 +149,10 @@ function CertificateDetails({ certificate }: { certificate: PublicCertificate })
   const pdfUrl = valid && certificate.pdfUrl ? certificatePdfPath(certificate.serial) : null;
   const StatusIcon = valid ? BadgeCheck : BadgeX;
   const attendance = attendanceLine(certificate.attendance);
+  const coOrganizers = coOrganizerNames(certificate.coOrganizerNames);
   const details: DescriptionItem[] = [
     { label: "Düzenleyen", value: organizerName(certificate.organizerName ?? "", certificate.ownerTeam ?? "") },
+    ...(coOrganizers ? [{ label: "Ortak düzenleyen", value: coOrganizers }] : []),
     { label: "Verilme tarihi", value: formattedDate(certificate.issuedAt) },
     ...(!valid && certificate.revokedAt
       ? [{ label: "İptal tarihi", value: formattedDate(certificate.revokedAt) }]
