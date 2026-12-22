@@ -75,11 +75,12 @@ Core's public team routes share a budget of 120 requests a minute per client add
 
 ## Door check-in (`/kapi/[sessionId]`)
 
-A guest without an account checks in to an event Session at the door. The door screen shows a QR that core signs and replaces every 15 seconds; it opens `/kapi/<sessionId>?dq=<token>`. The page asks for the e-mail of the guest's registration and posts `{email, doorToken}` from the browser to core's `POST /v1/sessions/{sessionId}/check-in/guest` (contract: core-backend `docs/guest-self-check-in.md`).
+A guest without an account checks in to an event Session at the door. The door screen shows a QR that core signs and replaces every 15 seconds; it opens `/kapi/<sessionId>?dq=<token>`. The page asks for the e-mail of the guest's registration, or offers the ticket this device keeps as one tap, and posts `{email, doorToken}` or `{ticketKey, doorToken}` from the browser to core's `POST /v1/sessions/{sessionId}/check-in/guest` (contract: core-backend `docs/guest-self-check-in.md`).
 
 - Core's origin is `API_BASE_URL` from the image build (`CORE_API_ORIGIN`, next.config.ts); `npm run dev` sends the check-in through the `/sandbox-api` proxy instead.
 - The call goes from the browser, not through this site's server, because core limits failed attempts per client address: through a server every guest would share one address. The edge's CORS (`cors-pub`) allows `https://yildizskylab.com` and `https://sandbox.yildizskylab.com`.
-- The page is `noindex`, sends no Referer, keeps the e-mail only in memory and takes `dq` out of the address bar after it loads.
+- The page is `noindex`, sends no Referer and takes `dq` out of the address bar after it loads.
+- What the device remembers stays in its `localStorage`, for the next scan. `skylab.kapi.email.v1`: the e-mail of the last check-in core took, for 7 days (`src/lib/door-email-memory.ts`). `skylab.kapi.bilet.v1`: per Event, the access key and the shortened name ("Ayşe Y.") of the ticket last opened at `/bilet/[key]`, offered until 12 hours after the Event ends (`src/lib/door-ticket-memory.ts`). A record past its time is not offered again; it is deleted from the device the next time `/kapi` or a ticket opens there. The page finds the Session's Event through core's `GET /v1/sessions/{id}` and `GET /v1/event-days/{id}`; with a ticket of that Event it shows "Ayşe Y. olarak giriş yap", and "Başka biriyim" deletes the ticket and offers the remembered e-mail, or the form without one. The key alone checks nobody in: core asks for the door QR's token. A ticket core refuses (or an older core that does not know ticket keys) is deleted and the form comes. With storage blocked, the page is the plain form.
 - Core builds the QR's address from `DOOR_QR_GUEST_URL` (core's environment): `https://yildizskylab.com/kapi/{sessionId}` in production, `https://sandbox.yildizskylab.com/kapi/{sessionId}` in the sandbox.
 
 ## Ticket page (`/bilet/[key]`)

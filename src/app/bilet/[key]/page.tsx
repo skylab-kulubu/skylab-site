@@ -4,11 +4,13 @@ import { ErrorScene, StatusPage, pickErrorSceneVariant, statusSceneVariant } fro
 import { House } from "lucide-react";
 import LinkButton from "@/components/skylcn/LinkButton";
 import CancelTicket from "@/components/ticket/CancelTicket";
+import RememberTicket from "@/components/ticket/RememberTicket";
 import TicketCard from "@/components/ticket/TicketCard";
 import TicketNotice from "@/components/ticket/TicketNotice";
 import WelcomeAtDoor from "@/components/ticket/WelcomeAtDoor";
+import { shortName } from "@/lib/door-ticket-memory";
 import { organizerLogo } from "@/lib/ticket-check-ins";
-import { findTicket, ticketView, visitorAddress, type TicketLookup } from "@/lib/ticket-page";
+import { findTicket, opensNoDoor, ticketView, visitorAddress, type TicketLookup } from "@/lib/ticket-page";
 
 // The ticket changes with the Event (its dates, a cancellation): never cache it.
 export const dynamic = "force-dynamic";
@@ -71,6 +73,15 @@ export default async function TicketPage({ params }: { params: Promise<{ key: st
     <div className="mx-auto w-full max-w-md flex-1 px-5 pt-6 pb-12">
       <TicketCard view={view} />
       {state === "ticket_cancelled" || state === "waitlisted" ? <TicketNotice state={state} /> : null}
+      <RememberTicket
+        ticketKey={key}
+        eventId={result.ticket.eventId}
+        name={shortName(result.ticket.holderName)}
+        active={state === "active"}
+        refused={opensNoDoor(state)}
+        eventStart={result.ticket.eventStart}
+        eventEnd={result.ticket.eventEnd}
+      />
       <WelcomeAtDoor
         ticketKey={key}
         holderName={view.holderName}

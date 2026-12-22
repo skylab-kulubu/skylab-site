@@ -17,5 +17,15 @@ export const fixtures = {
   coOrganizerNames:
     "WEBLAB · Web Geliştirme, SKY-SEC · Siber Güvenlik, GAMELAB · Oyun Geliştirme, MOBILELAB · Mobil Uygulama Geliştirme",
   session: "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b",
+  // Doors whose Event the site cannot read (core fails, or answers late), and another Event's.
+  doors: {
+    dayFails: "4a1c9d2f-0b5e-4f7a-9c8b-2d3e4f5a6b7c",
+    daySlow: "5b2d0e3a-1c6f-4a8b-8d9c-3e4f5a6b7c8d",
+    otherEvent: "6c3e1f4b-2d7a-4b9c-9e0d-4f5a6b7c8d9e",
+  },
+  eventDay: "5d0c7a52-6b1e-4f3a-9c2d-7e8f9a0b1c2d",
+  event: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+  // The one address the stand-in's door knows; any other has no registration.
+  guestEmail: "deniz@example.com",
   doorToken: "v1.e2e.door-token-not-real",
 };
