@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import DOMPurify from "isomorphic-dompurify";
+
 import { richTextHtml } from "../src/lib/rich-text.ts";
 
 test("markup the editor writes is kept as it is", () => {
@@ -31,6 +33,22 @@ test("scripts, event handlers and javascript: links are removed", () => {
   ]) {
     assert.equal(richTextHtml(html), clean);
   }
+});
+
+test("a link keeps opening in a new tab", () => {
+  // As inscribed's editor writes it.
+  const link = '<p><a target="_blank" rel="noopener noreferrer" href="https://yildizskylab.com">bağlantı</a></p>';
+  assert.equal(richTextHtml(link), link);
+  // Typed by hand without rel: none is added; browsers treat target="_blank" as noopener themselves.
+  const bare = '<a href="https://yildizskylab.com" target="_blank">bağlantı</a>';
+  assert.equal(richTextHtml(bare), bare);
+  // Keeping target lets nothing else through.
+  assert.equal(
+    richTextHtml('<a href="javascript:alert(1)" target="_blank" onclick="alert(1)">bağlantı</a>'),
+    '<a target="_blank">bağlantı</a>',
+  );
+  // The option holds for this call only; inscribed's own use of the library is unchanged.
+  assert.equal(DOMPurify.sanitize(bare), '<a href="https://yildizskylab.com">bağlantı</a>');
 });
 
 test("unclosed and misnested markup comes out well formed", () => {
