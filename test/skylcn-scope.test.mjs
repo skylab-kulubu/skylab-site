@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-// The door (/kapi), certificate (/sertifika) and ticket (/bilet) pages and the error pages are drawn with skylcn-ui
+// The door (/kapi), certificate (/sertifika) and ticket (/bilet) pages, the attendance display (/ekran) and the error pages are drawn with skylcn-ui
 // (ADR 0055); the rest of the site is not. skylcn-ui's theme rewrites the tokens
 // and base styles the site's own globals.css sets, so it stays inside those routes.
 
@@ -12,6 +12,8 @@ const SCOPED = [
   "src/app/kapi",
   "src/app/sertifika",
   "src/app/bilet",
+  "src/app/ekran",
+  "src/components/display",
   "src/components/door",
   "src/components/ticket",
   "src/components/skylcn",
@@ -53,9 +55,13 @@ test("the skylcn-ui pages are left only through full page loads", () => {
 
 // The site has no theme switch and is dark throughout, so these pages are too:
 // no ThemeScript reads a light choice remembered by another skylcn-ui product.
-test("the skylcn-ui pages are always dark", () => {
+// Only the attendance display takes a light theme, from its own address.
+test("the skylcn-ui pages are dark unless the attendance display asks for light", () => {
   const scope = readFileSync(join(root, "src/components/skylcn/SkylcnScope.tsx"), "utf8");
-  assert.match(scope, /data-theme="dark"/);
+  assert.match(scope, /theme = "dark"/);
+  assert.match(scope, /data-theme=\{theme\}/);
+  const themed = sources.filter((path) => /<SkylcnScope[^>]*\btheme=/.test(readFileSync(join(root, path), "utf8")));
+  assert.deepEqual(themed, ["src/app/ekran/[key]/page.tsx"]);
   const choosing = sources.filter((path) => /ThemeScript|useTheme|skylcn:theme/.test(readFileSync(join(root, path), "utf8")));
   assert.deepEqual(choosing, []);
 });

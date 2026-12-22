@@ -30,6 +30,32 @@ const QR_TOKEN = ["{}", JSON.stringify({ sub: fixtures.session, evt: fixtures.ev
   .map((part) => Buffer.from(part).toString("base64url"))
   .join(".");
 
+// What the attendance display's link answers now: a state, or "down", "limited", "off"
+// (core without the feature). POST /__e2e/display?mode=… changes it.
+let display = "active";
+let drawings = 0;
+
+function displayNow() {
+  const next = { sessionTitle: "Panel", startsAt: new Date(Date.now() + 3_600_000).toISOString() };
+  if (display === "between_sessions") return { state: display, ...next, refreshAfterSeconds: 5 };
+  if (display !== "active") return { state: display, refreshAfterSeconds: 5 };
+  drawings += 1; // not a real QR: a checkerboard, different each time
+  const squares = Array.from({ length: 45 * 45 }, (_, i) => i)
+    .filter((i) => (i * 7 + drawings * 13 + Math.floor(i / 45)) % 3 === 0)
+    .map((i) => `M${4 + (i % 45)} ${4 + Math.floor(i / 45)}h1v1h-1z`)
+    .join("");
+  return {
+    state: "active",
+    sessionId: fixtures.session,
+    sessionTitle: "Açılış oturumu",
+    startsAt: new Date(Date.now() - 60_000).toISOString(),
+    url: `https://yildizskylab.com/kapi/${fixtures.session}?dq=${fixtures.doorToken}`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 53 53" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h53v53H0z"/><path d="${squares}"/></svg>`,
+    expiresAt: new Date(Date.now() + 12_000).toISOString(),
+    refreshAfterSeconds: 5,
+  };
+}
+
 const seen = [];
 
 function json(res, status, body, extra = {}) {
@@ -105,6 +131,16 @@ const server = createServer(async (req, res) => {
   }
 
   if (path === "/__e2e/requests") return json(res, 200, seen);
+  if (path === "/__e2e/display" && req.method === "POST") {
+    display = url.searchParams.get("mode");
+    return json(res, 200, { display });
+  }
+  if (path === `/v1/attendance-displays/${fixtures.display}/current`) {
+    if (display === "off") return json(res, 404, { status: 404, code: "not_found" });
+    if (display === "down") return json(res, 503, { status: 503 });
+    if (display === "limited") return json(res, 429, { status: 429, code: "attendance_display_rate_limited" }, { "retry-after": "17" });
+    return json(res, 200, displayNow());
+  }
 
   // The CMS (inscribed): nothing published, so every block shows its default.
   if (path.startsWith("/api/cms/")) {
@@ -176,7 +212,8 @@ const server = createServer(async (req, res) => {
     if (doorToken !== fixtures.doorToken) return json(res, 403, { status: 403, code: "door_qr_invalid" }, cors);
     if (ticketKey === fixtures.ticket.atDoor || email === fixtures.guestEmail) return json(res, 201, {}, cors);
     // No registration for the e-mail or the ticket's key.
-    return json(res, 404, { status: 404, code: "guest_ticket_not_found", title: "Not Found" }, cors);
+    const registrationUrl = "https://forms.example/ornek-atolye";
+    return json(res, 404, { status: 404, code: "guest_ticket_not_found", title: "Not Found", registrationUrl }, cors);
   }
 
   json(res, 404, { status: 404 });

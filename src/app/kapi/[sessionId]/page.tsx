@@ -6,8 +6,8 @@ import { doorTokenFrom, isSessionId } from "@/lib/door-check-in";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Etkinlik Girişi | SKY LAB",
-  description: "Kapıdaki QR kodla SKY LAB etkinliğine girişinizi yapın.",
+  title: "Oturum yoklaması | SKY LAB",
+  description: "Ekrandaki QR kodla SKY LAB etkinliğinde yoklamaya katılın.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
@@ -76,9 +76,11 @@ export default async function DoorCheckInPage({
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-10 pb-12 sm:justify-center sm:pt-6">
-      <p className="text-2xs font-medium tracking-label text-subtle-foreground uppercase">Etkinlik girişi</p>
-      <h1 className="mt-2 text-2xl leading-tight font-semibold text-balance text-foreground-strong">
-        {title ?? "Kapıda giriş"}
+      {title ? (
+        <p className="mb-2 text-2xs font-medium tracking-label text-subtle-foreground uppercase">Oturum yoklaması</p>
+      ) : null}
+      <h1 className="text-2xl leading-tight font-semibold text-balance text-foreground-strong">
+        {title ?? "Oturum yoklaması"}
       </h1>
       <GuestCheckIn sessionId={sessionId} eventId={eventId} doorToken={doorToken} sessionMissing={missing} />
     </div>

@@ -174,6 +174,15 @@ export function presentationFor(outcome: CheckInOutcome): OutcomePresentation {
   }
 }
 
+// Where a person without a ticket signs up: core sends it with
+// guest_ticket_not_found while the Event takes registrations. https only.
+export function registrationUrlFrom(problem: unknown): string | null {
+  const url = (problem as { registrationUrl?: unknown } | null)?.registrationUrl;
+  if (typeof url !== "string" || !URL.canParse(url)) return null;
+  const parsed = new URL(url);
+  return parsed.protocol === "https:" ? parsed.href : null;
+}
+
 export type OutcomeMessage = {
   tone: "success" | "info" | "error";
   title: string;
@@ -188,13 +197,15 @@ export const TICKET_REFUSED: OutcomeMessage = {
 };
 
 // `email` is the address the check-in was tried with; a "no ticket" answer
-// repeats it, so the guest sees what they typed. `name` is the holder's on the
+// repeats it, so the guest sees what they typed; `canRegister`: a sign-up link
+// stands under it. `name` is the holder's on the
 // ticket it was tried with, so a check-in with somebody else's is noticed.
 export function messageFor(
   outcome: CheckInOutcome,
   retryAfter: number | null = null,
   email: string | null = null,
   name: string | null = null,
+  canRegister = false,
 ): OutcomeMessage {
   switch (outcome) {
     case "checked-in":
@@ -215,67 +226,71 @@ export function messageFor(
         title: "E-posta adresini kontrol edin",
         detail: "Kayıt olurken kullandığınız e-posta adresini eksiksiz yazıp yeniden deneyin.",
       };
-    // Door staff can register a guest on the spot, so that is where this sends
-    // them; core's sign-up link in the answer is not shown at the door.
+    // Core's sign-up link (registrationUrlFrom) comes while the Event takes
+    // registrations; without it door staff can still register the guest.
     case "no-ticket":
       return {
         tone: "error",
-        title: "Bu e-postayla kayıt yok",
-        detail: `${email?.trim() || "Bu e-posta adresi"} ile bu etkinliğe kayıt bulunamadı. Kapıdaki görevliye adınızı söyleyin; kaydınızı orada yapsın.`,
+        title: "Bu etkinlikte biletiniz yok",
+        detail: `${email?.trim() || "Bu e-posta adresi"} ile bilet bulunamadı. ${
+          canRegister
+            ? "Kayıt olduktan sonra ekrandaki QR kodu yeniden okutun."
+            : "Görevliye adınızı söyleyin; kaydınızı orada yapsın."
+        }`,
       };
     case "session-closed":
       return {
         tone: "error",
         title: "Bu oturum şu an giriş almıyor",
-        detail: "Oturumun giriş saati dışındasınız ya da oturum iptal edildi. Kapıdaki görevliye başvurun.",
+        detail: "Oturumun giriş saati dışındasınız ya da oturum iptal edildi. Görevliye başvurun.",
       };
     case "event-cancelled":
       return {
         tone: "error",
         title: "Bu etkinlik iptal edildi",
-        detail: "İptal edilen etkinliğe giriş alınmıyor. Sorunuz varsa kapıdaki görevliye başvurun.",
+        detail: "İptal edilen etkinliğe giriş alınmıyor. Sorunuz varsa görevliye başvurun.",
       };
     case "event-not-published":
       return {
         tone: "error",
         title: "Bu etkinlik henüz yayımlanmadı",
-        detail: "Etkinlik yayımlanmadan giriş alınmıyor. Kapıdaki görevliye başvurun.",
+        detail: "Etkinlik yayımlanmadan giriş alınmıyor. Görevliye başvurun.",
       };
     case "ticket-cancelled":
       return {
         tone: "error",
         title: "Biletiniz iptal edilmiş",
-        detail: "İptal edilen biletle giriş alınmıyor. Kapıdaki görevliye başvurun.",
+        detail: "İptal edilen biletle giriş alınmıyor. Görevliye başvurun.",
       };
     case "ticket-waitlisted":
       return {
         tone: "error",
         title: "Kaydınız bekleme listesinde",
-        detail: "Bekleme listesindeki kayıtla giriş alınmıyor. Kapıdaki görevliye başvurun.",
+        detail: "Bekleme listesindeki kayıtla giriş alınmıyor. Görevliye başvurun.",
       };
     case "scan-required":
       return {
         tone: "error",
-        title: "Kapıdaki QR kodu okutun",
-        detail: "Bu sayfa kapıdaki ekranda gösterilen QR kodla açılır. QR kodu telefonunuzun kamerasıyla okutun.",
+        title: "Ekrandaki QR kodu okutun",
+        detail: "Bu sayfa etkinlikteki ekranda gösterilen QR kodla açılır. QR kodu telefonunuzun kamerasıyla okutun.",
       };
     case "qr-invalid":
       return {
         tone: "error",
         title: "Bu QR kod bu oturuma ait değil",
-        detail: "Kapıdaki ekranda gösterilen QR kodu yeniden okutun.",
+        detail: "Ekranda gösterilen QR kodu yeniden okutun.",
       };
     case "qr-expired":
       return {
         tone: "error",
         title: "QR kodun süresi doldu",
-        detail: "Ekrandaki QR kod birkaç saniyede bir yenilenir. Kapıdaki QR kodu yeniden okutun.",
+        detail: "Ekrandaki QR kod birkaç saniyede bir yenilenir. Şu an görüneni okutun.",
       };
     case "qr-used-up":
       return {
         tone: "error",
         title: "Bu QR kod çok kullanıldı",
-        detail: "Kapıdaki ekranda gösterilen yeni QR kodu okutun.",
+        detail: "Ekranda gösterilen yeni QR kodu okutun.",
       };
     case "rate-limited":
       return {
@@ -295,7 +310,7 @@ export function messageFor(
       return {
         tone: "error",
         title: "Giriş şu an alınamıyor",
-        detail: "Biraz sonra yeniden deneyin ya da kapıdaki görevliye başvurun.",
+        detail: "Biraz sonra yeniden deneyin ya da görevliye başvurun.",
       };
   }
 }

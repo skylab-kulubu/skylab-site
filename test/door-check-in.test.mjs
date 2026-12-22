@@ -11,6 +11,7 @@ import {
   needsNewScan,
   outcomeFor,
   presentationFor,
+  registrationUrlFrom,
   retryAfterSeconds,
 } from "../src/lib/door-check-in.ts";
 
@@ -221,11 +222,20 @@ test("a success or an informational answer is announced politely, the rest as al
 
 test("no ticket for the address: it is repeated and the guest is sent to the door staff", () => {
   const message = messageFor("no-ticket", null, " ayse@gmial.com ");
-  assert.equal(message.title, "Bu e-postayla kayıt yok");
-  assert.match(message.detail, /^ayse@gmial\.com ile bu etkinliğe kayıt bulunamadı\./);
-  assert.match(message.detail, /Kapıdaki görevliye adınızı söyleyin; kaydınızı orada yapsın\./);
+  assert.equal(message.title, "Bu etkinlikte biletiniz yok");
+  assert.match(message.detail, /^ayse@gmial\.com ile bilet bulunamadı\./);
+  assert.match(message.detail, /Görevliye adınızı söyleyin; kaydınızı orada yapsın\./);
   assert.doesNotMatch(message.detail, /https?:|form/i);
   assert.match(messageFor("no-ticket").detail, /^Bu e-posta adresi ile/);
+  // With core's sign-up link under it, it says what comes after instead.
+  assert.match(messageFor("no-ticket", null, "a@b.c", null, true).detail, /Kayıt olduktan sonra ekrandaki QR kodu yeniden okutun\.$/);
+});
+
+test("the sign-up link is taken only as an https address", () => {
+  assert.equal(registrationUrlFrom({ registrationUrl: "https://forms.example/f/1" }), "https://forms.example/f/1");
+  for (const bad of [null, {}, { registrationUrl: 1 }, { registrationUrl: "javascript:alert(1)" }, { registrationUrl: "http://forms.example" }, { registrationUrl: "/f/1" }]) {
+    assert.equal(registrationUrlFrom(bad), null, JSON.stringify(bad));
+  }
 });
 
 test("a check-in with the ticket of this device names its holder", () => {

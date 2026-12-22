@@ -93,7 +93,7 @@ test("without the door QR's token the ticket is neither offered nor sent", async
   const bodies = checkIns(page);
   await openTicket(page);
   await page.goto(`/kapi/${fixtures.session}`);
-  await expect(page.getByText("Kapıdaki QR kodu okutun")).toBeVisible();
+  await expect(page.getByText("Ekrandaki QR kodu okutun")).toBeVisible();
   await expect(oneTap(page)).toHaveCount(0);
   expect(bodies).toEqual([]);
 });
@@ -138,4 +138,14 @@ test("with storage blocked both pages work and the door shows the form", async (
   await page.getByRole("button", { name: "Girişimi yap" }).click();
   await expect(page.getByText("Girişiniz alındı")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("without a ticket the page says so and links the sign-up core names", async ({ page }) => {
+  await page.goto(DOOR);
+  await emailField(page).fill("misafir@example.com");
+  await page.getByRole("button", { name: "Girişimi yap" }).click();
+  await expect(page.getByText("Bu etkinlikte biletiniz yok")).toBeVisible();
+  const signUp = page.getByRole("link", { name: "Kayıt ol" });
+  await expect(signUp).toHaveAttribute("href", "https://forms.example/ornek-atolye");
+  await expect(signUp).toHaveAttribute("rel", "noopener noreferrer");
 });

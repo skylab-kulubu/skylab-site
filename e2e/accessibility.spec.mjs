@@ -2,7 +2,8 @@
 // in Chromium, on every page a visitor reaches and the states that matter (a wrong serial,
 // a guest with no registration at the door, a cancelled ticket, a 404).
 //
-// One theme: the site has no theme switch and is always dark; the skylcn-ui pages
+// One theme: the site has no theme switch and is always dark, but for the attendance
+// display's own light one (/ekran?tema=acik); the skylcn-ui pages
 // (/kapi, /sertifika, /bilet) fix data-theme="dark" (README, test/skylcn-scope.test.mjs).
 // Pages render with reduced motion, so content that animates in is all on screen when
 // axe reads it.
@@ -167,13 +168,28 @@ const PAGES = [
     ready: async (page) => {
       await page.getByLabel("E-posta adresiniz").fill("misafir@gmial.com");
       await page.getByRole("button", { name: "Girişimi yap" }).click();
-      await visible(page.getByText("Bu e-postayla kayıt yok"));
+      await visible(page.getByText("Bu etkinlikte biletiniz yok"));
     },
   },
   {
     name: "door, opened without the QR",
     path: `/kapi/${fixtures.session}`,
-    ready: (page) => visible(page.getByText("Kapıdaki QR kodu okutun")),
+    ready: (page) => visible(page.getByText("Ekrandaki QR kodu okutun")),
+  },
+  {
+    name: "attendance display",
+    path: `/ekran/${fixtures.display}`,
+    ready: (page) => visible(page.getByRole("img", { name: "Yoklama QR kodu" })),
+  },
+  {
+    name: "attendance display, light",
+    path: `/ekran/${fixtures.display}?tema=acik`,
+    ready: (page) => visible(page.getByRole("img", { name: "Yoklama QR kodu" })),
+  },
+  {
+    name: "attendance display, unknown link",
+    path: "/ekran/kisa",
+    ready: (page) => visible(page.getByRole("heading", { name: "Ekran bağlantısı geçerli değil" })),
   },
   {
     name: "404",
