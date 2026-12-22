@@ -278,13 +278,15 @@ export default function GuestCheckIn({
     ) : null;
 
   // This device opened a ticket of this Event: offer it as one tap.
+  // The keys keep React from reusing its button for the e-mail's below, which
+  // would then not take the focus.
   if (ticket && !typing) {
     return (
       <>
         <p className="mt-3 text-sm leading-relaxed text-pretty text-muted-foreground">
           Bu cihazda açılan biletle giriş yapabilirsiniz.
         </p>
-        <Card className="mt-8 gap-4 p-5">
+        <Card key="ticket" className="mt-8 gap-4 p-5">
           {notice}
           <Button
             type="button"
@@ -314,7 +316,7 @@ export default function GuestCheckIn({
         <p className="mt-3 text-sm leading-relaxed text-pretty text-muted-foreground">
           Bu e-postayla mı katılıyorsunuz?
         </p>
-        <Card className="mt-8 gap-4 p-5">
+        <Card key="email" className="mt-8 gap-4 p-5">
           {notice}
           <Button
             type="button"
