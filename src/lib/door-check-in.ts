@@ -2,8 +2,9 @@
 //
 // The door screen shows a QR that core signs and replaces every few seconds.
 // It opens /kapi/<sessionId>?dq=<token>; the guest types the e-mail of their
-// Ticket and the page posts it with the token to core:
-// POST /v1/sessions/{sessionId}/check-in/guest {email, doorToken}.
+// Ticket, or taps the ticket this device keeps (door-ticket-memory.ts), and the
+// page posts it with the token to core: POST
+// /v1/sessions/{sessionId}/check-in/guest {email | ticketKey, doorToken}.
 // Core's docs/guest-self-check-in.md has the contract. The token is opaque:
 // the page never reads, checks or trims it beyond the surrounding blanks.
 
@@ -177,6 +178,13 @@ export type OutcomeMessage = {
   tone: "success" | "info" | "error";
   title: string;
   detail: string;
+};
+
+// Core turned down the ticket saved on this device: the e-mail form takes over.
+export const TICKET_REFUSED: OutcomeMessage = {
+  tone: "error",
+  title: "Bu biletle giriş alınamadı",
+  detail: "Kayıt olurken kullandığınız e-posta adresini yazın.",
 };
 
 // `email` is the address the check-in was tried with; a "no ticket" answer

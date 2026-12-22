@@ -17,5 +17,9 @@ export const fixtures = {
   coOrganizerNames:
     "WEBLAB · Web Geliştirme, SKY-SEC · Siber Güvenlik, GAMELAB · Oyun Geliştirme, MOBILELAB · Mobil Uygulama Geliştirme",
   session: "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b",
+  eventDay: "5d0c7a52-6b1e-4f3a-9c2d-7e8f9a0b1c2d",
+  event: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+  // The one address the stand-in's door knows; any other has no registration.
+  guestEmail: "deniz@example.com",
   doorToken: "v1.e2e.door-token-not-real",
 };

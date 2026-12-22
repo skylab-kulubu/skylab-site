@@ -11,6 +11,7 @@ import {
   outcomeFor,
   presentationFor,
   retryAfterSeconds,
+  TICKET_REFUSED,
   type CheckInOutcome,
   type OutcomePresentation,
 } from "@/lib/door-check-in";
@@ -24,17 +25,27 @@ import {
   remembersEmail,
   type EmailStorage,
 } from "@/lib/door-email-memory";
+import {
+  forgetsTicket,
+  forgetTicket,
+  pruneRememberedTickets,
+  readRememberedTicket,
+  TICKET_MEMORY_KEY,
+  type RememberedTicket,
+} from "@/lib/door-ticket-memory";
 import { suggestEmailFix } from "@/lib/email-typo";
 
-// `email` is the address this answer is about, or null before any was sent.
-type Result = { outcome: CheckInOutcome; retryAfter: number | null; email: string | null };
+// `email` is the address this answer is about, or null when none was sent (the
+// ticket on this device was, or nothing yet).
+type Result = { outcome: CheckInOutcome; retryAfter: number | null; email: string | null; byTicket?: boolean };
 
 const apiBase = coreApiBase(process.env.NODE_ENV, process.env.CORE_API_ORIGIN);
 
-// The e-mail this device last checked in with, kept in localStorage (see
-// door-email-memory.ts). The server and the first client render see none, so
-// hydration matches; the saved one shows right after.
-const emailListeners = new Set<() => void>();
+// The e-mail this device last checked in with and the ticket it opened for this
+// Event, kept in localStorage (see door-email-memory.ts, door-ticket-memory.ts).
+// The server and the first client render see none, so hydration matches; the
+// saved one shows right after.
+const memoryListeners = new Set<() => void>();
 
 function deviceStorage(): EmailStorage | null {
   try {
@@ -44,38 +55,52 @@ function deviceStorage(): EmailStorage | null {
   }
 }
 
-function subscribeToEmail(onChange: () => void): () => void {
-  emailListeners.add(onChange);
+function subscribeToMemory(onChange: () => void): () => void {
+  memoryListeners.add(onChange);
   pruneRememberedEmail(deviceStorage(), Date.now());
+  pruneRememberedTickets(deviceStorage(), Date.now());
   const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === EMAIL_MEMORY_KEY) onChange();
+    if (event.key === null || event.key === EMAIL_MEMORY_KEY || event.key === TICKET_MEMORY_KEY) onChange();
   };
   window.addEventListener("storage", onStorage);
   return () => {
-    emailListeners.delete(onChange);
+    memoryListeners.delete(onChange);
     window.removeEventListener("storage", onStorage);
   };
 }
 
 const rememberedEmailNow = () => readRememberedEmail(deviceStorage(), Date.now());
-const noEmailOnServer = () => null;
-const emailChanged = () => emailListeners.forEach((listener) => listener());
+const nothingOnServer = () => null;
+const memoryChanged = () => memoryListeners.forEach((listener) => listener());
 
-// Sends the guest's e-mail and the door token to core once per check-in. After
-// a check-in core took, the e-mail is remembered on this device only, so the
-// next scan offers it as one tap; it is never logged or sent anywhere else.
+// React compares snapshots by identity: the same ticket must be the same object.
+let lastTicket: RememberedTicket | null = null;
+function rememberedTicketNow(eventId: string | null): RememberedTicket | null {
+  const next = readRememberedTicket(deviceStorage(), eventId, Date.now());
+  if (next?.key !== lastTicket?.key || next?.name !== lastTicket?.name) lastTicket = next;
+  return lastTicket;
+}
+
+// Sends the guest's e-mail, or the key of the ticket this device keeps, with the
+// door token to core once per check-in. After a check-in core took, the e-mail
+// is remembered on this device only, so the next scan offers it as one tap;
+// neither is logged or sent anywhere else.
 export default function GuestCheckIn({
   sessionId,
+  eventId,
   doorToken,
   sessionMissing = false,
 }: {
   sessionId: string;
+  // Picks the ticket saved on this device; null when core did not say.
+  eventId: string | null;
   doorToken: string | null;
   sessionMissing?: boolean;
 }) {
   const [email, setEmail] = useState("");
-  const remembered = useSyncExternalStore(subscribeToEmail, rememberedEmailNow, noEmailOnServer);
-  // The guest chose to type another address than the remembered one.
+  const remembered = useSyncExternalStore(subscribeToMemory, rememberedEmailNow, nothingOnServer);
+  const ticket = useSyncExternalStore(subscribeToMemory, () => rememberedTicketNow(eventId), nothingOnServer);
+  // The guest chose to type an address instead of what this device remembers.
   const [typing, setTyping] = useState(false);
   // The guest came back from the form to the remembered address.
   const [returned, setReturned] = useState(false);
@@ -105,18 +130,20 @@ export default function GuestCheckIn({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void checkIn(email);
+    void checkIn({ email: email.trim() });
   }
 
-  async function checkIn(address: string) {
+  async function checkIn(who: { email: string } | { ticketKey: string }) {
     if (locked || !doorToken) return;
     setSending(true);
+    const address = "email" in who ? who.email : null;
+    const byTicket = address === null;
     let next: Result;
     try {
       const response = await fetch(guestCheckInUrl(apiBase, sessionId), {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/problem+json, application/json" },
-        body: JSON.stringify({ email: address.trim(), doorToken }),
+        body: JSON.stringify({ ...who, doorToken }),
         cache: "no-store",
         credentials: "omit",
         referrerPolicy: "no-referrer",
@@ -127,16 +154,23 @@ export default function GuestCheckIn({
       next = {
         outcome: outcomeFor(response.status, code, reason),
         retryAfter: retryAfterSeconds(response.headers.get("Retry-After")),
-        email: address.trim(),
+        email: address,
+        byTicket,
       };
     } catch {
-      next = { outcome: "network", retryAfter: null, email: address.trim() };
+      next = { outcome: "network", retryAfter: null, email: address, byTicket };
     }
     // Only a check-in core took saves the address. Any other answer, "no ticket"
     // included, leaves the remembered one alone: the guest picks another below.
-    if (remembersEmail(next.outcome)) {
+    if (address !== null && remembersEmail(next.outcome)) {
       rememberEmail(deviceStorage(), address, Date.now());
-      emailChanged();
+      memoryChanged();
+    }
+    // A ticket core refused is not offered again; the form takes over.
+    if (byTicket && eventId && forgetsTicket(next.outcome)) {
+      forgetTicket(deviceStorage(), eventId, Date.now());
+      memoryChanged();
+      setTyping(true);
     }
     setResult(next);
     setSending(false);
@@ -167,12 +201,27 @@ export default function GuestCheckIn({
 
   function forget() {
     forgetEmail(deviceStorage());
-    emailChanged();
+    memoryChanged();
     setResult(null);
     setTyping(true);
   }
 
-  const message = result ? messageFor(result.outcome, result.retryAfter, result.email) : null;
+  // "Başka biriyim": the ticket on this device is not this guest's.
+  function notMyTicket() {
+    if (eventId) forgetTicket(deviceStorage(), eventId, Date.now());
+    memoryChanged();
+    setResult(null);
+    setTyping(true);
+  }
+
+  // Final answers read the same either way; a refused ticket has its own words,
+  // and does not blame the e-mail nobody typed yet.
+  const ticketRefused = Boolean(result?.byTicket && forgetsTicket(result.outcome) && !isFinal(result.outcome));
+  const message = !result
+    ? null
+    : ticketRefused
+      ? TICKET_REFUSED
+      : messageFor(result.outcome, result.retryAfter, result.email);
   const suggestion = result?.outcome === "no-ticket" && result.email ? suggestEmailFix(result.email) : null;
   const view = result ? presentationFor(result.outcome) : null;
 
@@ -225,6 +274,36 @@ export default function GuestCheckIn({
       </Notice>
     ) : null;
 
+  // This device opened a ticket of this Event: offer it as one tap.
+  if (ticket && !typing) {
+    return (
+      <>
+        <p className="mt-3 text-sm leading-relaxed text-pretty text-muted-foreground">
+          Bu cihazda açılan biletle giriş yapabilirsiniz.
+        </p>
+        <Card className="mt-8 gap-4 p-5">
+          {notice}
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            className="h-auto min-h-11 w-full py-2.5 whitespace-normal"
+            disabled={locked}
+            pending={sending}
+            onClick={() => void checkIn({ ticketKey: ticket.key })}
+          >
+            <span className="min-w-0 text-center [overflow-wrap:anywhere]">
+              {sending ? "Gönderiliyor…" : `${ticket.name} olarak giriş yap`}
+            </span>
+          </Button>
+          <Button type="button" variant="link" size="md" className="self-start" disabled={sending} onClick={notMyTicket}>
+            Başka biriyim
+          </Button>
+        </Card>
+      </>
+    );
+  }
+
   // This device checked in before: offer that address as one tap.
   if (remembered && !typing) {
     return (
@@ -242,7 +321,7 @@ export default function GuestCheckIn({
             disabled={locked}
             pending={sending}
             autoFocus={returned}
-            onClick={() => void checkIn(remembered)}
+            onClick={() => void checkIn({ email: remembered })}
           >
             <span className="min-w-0 text-center [overflow-wrap:anywhere]">
               {sending ? "Gönderiliyor…" : `${remembered} ile katıl`}
@@ -291,7 +370,7 @@ export default function GuestCheckIn({
               disabled={locked}
               ref={emailRef}
               autoFocus={typing}
-              aria-invalid={view?.blamesEmail || undefined}
+              aria-invalid={(view?.blamesEmail && !ticketRefused) || undefined}
               placeholder="ornek@eposta.com"
             />
           </Field>
