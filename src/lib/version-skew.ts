@@ -5,7 +5,7 @@ const ONCE_IN_MS = 5 * 60_000;
 /**
  * Whether the error is this page being older than the server: a file of its build is gone
  * (ChunkLoadError; CSS_CHUNK_LOAD_FAILED for a webpack stylesheet), or the server does not know its
- * Server Action any more (Next"s UnrecognizedActionError, known by the name it sets itself).
+ * Server Action any more (Next's UnrecognizedActionError, known by the name it sets itself).
  */
 export function isVersionSkew(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
@@ -15,7 +15,7 @@ export function isVersionSkew(error: unknown): boolean {
   return typeof message === "string" && message.includes("/_next/static/");
 }
 
-/** Notes this tab"s reload; false when one was just made or cannot be remembered. */
+/** Notes this tab's reload; false when one was just made or cannot be remembered. */
 function markReload(): boolean {
   try {
     const now = Date.now();
@@ -30,9 +30,10 @@ function markReload(): boolean {
 
 /**
  * Loads the page again, once, when it is older than the server; true when it does. Otherwise the
- * caller"s error screen stays: a second failure within five minutes, storage closed (nothing would
- * stop a loop), no connection, any other error. The reload is an ordinary one, so a form"s
- * `beforeunload` question is still asked.
+ * caller's error screen stays: a second failure within five minutes, storage closed (nothing would
+ * stop a loop), no connection, any other error.
+ * The error screen has already taken the place of what broke, a form in it included; only a form
+ * mounted outside it can still have the browser ask (`beforeunload`).
  */
 export function recoverFromVersionSkew(error: unknown, reload: () => void): boolean {
   if (!isVersionSkew(error) || window.navigator.onLine === false || !markReload()) return false;
