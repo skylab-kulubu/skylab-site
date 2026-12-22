@@ -22,6 +22,14 @@ const PNG = Buffer.from(
 );
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
+// Each Session's day; a door in fixtures.doors has its own, named after it.
+const DAYS = { [fixtures.session]: fixtures.eventDay, ...Object.fromEntries(Object.values(fixtures.doors).map((id) => [id, id])) };
+
+// A Ticket QR as core signs it, without a real signature: the site only reads `evt`.
+const QR_TOKEN = ["{}", JSON.stringify({ sub: fixtures.session, evt: fixtures.event, qv: 1 }), "not-signed"]
+  .map((part) => Buffer.from(part).toString("base64url"))
+  .join(".");
+
 const seen = [];
 
 function json(res, status, body, extra = {}) {
@@ -45,6 +53,7 @@ function ticket(key) {
     organizerName: "AILAB",
     holderName: "Deniz Örnek",
     code: "K7M2-QX9F",
+    qrToken: QR_TOKEN,
     qrUrl: `/v1/public/tickets/${key}/qr.png`,
     pdfUrl: `/v1/public/tickets/${key}/pdf`,
     cancellable: true,
@@ -58,7 +67,7 @@ function ticket(key) {
     case fixtures.ticket.later: // next month: the card opens on its cover side
       return { ...base, state: "active", eventStart: new Date(now + 30 * 24 * hour).toISOString(), eventEnd: new Date(now + 30 * 24 * hour + 3 * hour).toISOString() };
     case fixtures.ticket.cancelled:
-      return { ...base, state: "ticket_cancelled", cancellable: false, qrUrl: null, pdfUrl: null, eventStart: new Date(now + 48 * hour).toISOString(), eventEnd: null };
+      return { ...base, state: "ticket_cancelled", cancellable: false, qrToken: "", qrUrl: null, pdfUrl: null, eventStart: new Date(now + 48 * hour).toISOString(), eventEnd: null };
     default:
       return null;
   }
@@ -81,7 +90,7 @@ function certificate(serial) {
   return null;
 }
 
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`);
   const path = url.pathname;
   if (req.headers.referer || req.headers.origin) {
@@ -147,10 +156,26 @@ const server = createServer((req, res) => {
     }
   }
 
+  if (path === `/v1/event-days/${fixtures.doors.dayFails}`) return json(res, 500, { status: 500 });
+  if (path === `/v1/event-days/${fixtures.doors.otherEvent}`) {
+    return json(res, 200, { id: fixtures.doors.otherEvent, eventId: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e" });
+  }
+  if (path === `/v1/event-days/${fixtures.doors.daySlow}`) {
+    // The right Event, but after the page has stopped waiting for it.
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    return json(res, 200, { id: fixtures.doors.daySlow, eventId: fixtures.event });
+  }
+  if (path === `/v1/event-days/${fixtures.eventDay}`) return json(res, 200, { id: fixtures.eventDay, eventId: fixtures.event });
+
   if ((match = path.match(/^\/v1\/sessions\/([0-9a-f-]{36})(\/check-in\/guest)?$/))) {
-    if (match[1] !== fixtures.session) return json(res, 404, { status: 404, code: "not_found" }, cors);
-    if (!match[2]) return json(res, 200, { id: match[1], title: "Açılış oturumu" });
-    // A guest without a registration: the page shows "Bu e-postayla kayıt yok".
+    if (!DAYS[match[1]]) return json(res, 404, { status: 404, code: "not_found" }, cors);
+    if (!match[2]) return json(res, 200, { id: match[1], title: "Açılış oturumu", eventDayId: DAYS[match[1]] });
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const { email, ticketKey, doorToken } = JSON.parse(raw);
+    if (doorToken !== fixtures.doorToken) return json(res, 403, { status: 403, code: "door_qr_invalid" }, cors);
+    if (ticketKey === fixtures.ticket.atDoor || email === fixtures.guestEmail) return json(res, 201, {}, cors);
+    // No registration for the e-mail or the ticket's key.
     return json(res, 404, { status: 404, code: "guest_ticket_not_found", title: "Not Found" }, cors);
   }
 

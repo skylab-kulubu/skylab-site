@@ -150,15 +150,15 @@ test("no storage, or a blocked one, means nothing remembered and no error", () =
 const component = readFileSync(new URL("../src/components/door/GuestCheckIn.tsx", import.meta.url), "utf8");
 
 test("the door page reads the address only in the browser, after hydration", () => {
-  assert.match(component, /useSyncExternalStore\(subscribeToEmail, rememberedEmailNow, noEmailOnServer\)/);
-  assert.match(component, /const noEmailOnServer = \(\) => null;/);
+  assert.match(component, /useSyncExternalStore\(subscribeToMemory, rememberedEmailNow, nothingOnServer\)/);
+  assert.match(component, /const nothingOnServer = \(\) => null;/);
   // localStorage is reached only through deviceStorage(), inside try/catch.
   assert.equal(component.match(/localStorage/g)?.length, 2);
   assert.match(component, /try \{\n\s+return window\.localStorage;\n\s+\} catch \{/);
 });
 
 test("the door page saves the address only after a check-in core took", () => {
-  assert.match(component, /if \(remembersEmail\(next\.outcome\)\) \{\n\s+rememberEmail\(deviceStorage\(\), address, Date\.now\(\)\);/);
+  assert.match(component, /if \(address !== null && remembersEmail\(next\.outcome\)\) \{\n\s+rememberEmail\(deviceStorage\(\), address, Date\.now\(\)\);/);
   assert.equal(component.match(/rememberEmail\(/g)?.length, 1);
 });
 
@@ -170,7 +170,7 @@ test("only the guest's own tap forgets the address, never an answer from core", 
 
 test("the remembered address is offered whole, with a way to type another or forget it", () => {
   assert.match(component, /`\$\{remembered\} ile katıl`/);
-  assert.match(component, /onClick=\{\(\) => void checkIn\(remembered\)\}/);
+  assert.match(component, /onClick=\{\(\) => void checkIn\(\{ email: remembered \}\)\}/);
   assert.match(component, />\s*Başka e-posta\s*</);
   assert.match(component, />\s*Bu cihazda unut\s*</);
   // The form no longer claims the page stores nothing.

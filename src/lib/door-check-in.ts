@@ -2,8 +2,9 @@
 //
 // The door screen shows a QR that core signs and replaces every few seconds.
 // It opens /kapi/<sessionId>?dq=<token>; the guest types the e-mail of their
-// Ticket and the page posts it with the token to core:
-// POST /v1/sessions/{sessionId}/check-in/guest {email, doorToken}.
+// Ticket, or taps the ticket this device keeps (door-ticket-memory.ts), and the
+// page posts it with the token to core: POST
+// /v1/sessions/{sessionId}/check-in/guest {email | ticketKey, doorToken}.
 // Core's docs/guest-self-check-in.md has the contract. The token is opaque:
 // the page never reads, checks or trims it beyond the surrounding blanks.
 
@@ -179,24 +180,33 @@ export type OutcomeMessage = {
   detail: string;
 };
 
+// Core turned down the ticket saved on this device: the e-mail form takes over.
+export const TICKET_REFUSED: OutcomeMessage = {
+  tone: "error",
+  title: "Bu biletle giriş alınamadı",
+  detail: "Kayıt olurken kullandığınız e-posta adresini yazın.",
+};
+
 // `email` is the address the check-in was tried with; a "no ticket" answer
-// repeats it, so the guest sees what they typed.
+// repeats it, so the guest sees what they typed. `name` is the holder's on the
+// ticket it was tried with, so a check-in with somebody else's is noticed.
 export function messageFor(
   outcome: CheckInOutcome,
   retryAfter: number | null = null,
   email: string | null = null,
+  name: string | null = null,
 ): OutcomeMessage {
   switch (outcome) {
     case "checked-in":
       return {
         tone: "success",
-        title: "Girişiniz alındı",
+        title: name ? `${name} olarak girişiniz alındı` : "Girişiniz alındı",
         detail: "Etkinliğe hoş geldiniz. Bu sayfayı kapatabilirsiniz.",
       };
     case "already-checked-in":
       return {
         tone: "info",
-        title: "Girişiniz zaten alınmış",
+        title: name ? `${name} olarak girişiniz zaten alınmış` : "Girişiniz zaten alınmış",
         detail: "Bu oturuma girişiniz daha önce kaydedildi. Yeniden bir şey yapmanız gerekmiyor.",
       };
     case "invalid-email":
