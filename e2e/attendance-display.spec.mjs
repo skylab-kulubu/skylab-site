@@ -120,6 +120,24 @@ test("a revoked link takes its QR off the screen at the next question", async ({
   await expect(qr(page)).toHaveCount(0);
 });
 
+test("a 404 that is not this site's own answer is a failure to try again", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/ekran/simdi", (route) => {
+    asked += 1;
+    return asked === 1 ? route.fulfill({ status: 404, body: "404 page not found" }) : route.continue();
+  });
+  await page.goto(SCREEN);
+  await expect(page.getByRole("heading", { name: "Bağlantı bekleniyor" })).toBeVisible();
+  await expect(qr(page)).toBeVisible({ timeout: 15_000 });
+});
+
+test("an unknown key's 404 says so in its body", async ({ request }) => {
+  await core(request, "unknown");
+  const response = await request.get("/ekran/simdi", { headers: { "X-Display-Key": fixtures.display } });
+  expect(response.status()).toBe(404);
+  expect(await response.json()).toEqual({ code: "not_found" });
+});
+
 test("a malformed key is no link, and core is not asked", async ({ page }) => {
   const asked = [];
   page.on("request", (r) => r.url().includes("/ekran/simdi") && asked.push(r.url()));

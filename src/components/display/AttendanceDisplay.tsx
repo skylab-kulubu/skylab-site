@@ -26,7 +26,11 @@ async function ask(displayKey: string): Promise<DisplayAnswer> {
       headers: { [DISPLAY_KEY_HEADER]: displayKey },
       signal: AbortSignal.timeout(8000),
     });
-    if (response.status === 404) return { kind: "unknown" };
+    if (response.status === 404) {
+      // Only this site's own answer names the link; a proxy's 404 or an older version's passes.
+      const problem = (await response.json().catch(() => null)) as { code?: unknown } | null;
+      return { kind: problem?.code === "not_found" ? "unknown" : "failed" };
+    }
     if (response.status === 429) return { kind: "limited", retryMs: retryAfterMs(response.headers.get("Retry-After")) };
     if (!response.ok) return { kind: "failed" };
     return { kind: "now", now: (await response.json()) as DisplayNow };

@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     case "now":
       return Response.json(answer.now, { headers: HEADERS });
     case "unknown":
-      return new Response(null, { status: 404, headers: HEADERS });
+      return Response.json({ code: "not_found" }, { status: 404, headers: HEADERS });
     case "limited":
       return new Response(null, {
         status: 429,
