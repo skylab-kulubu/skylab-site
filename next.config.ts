@@ -71,6 +71,18 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The attendance display's address is its key too, and the page shows a live
+        // check-in QR: no other page may frame it. An OBS browser source opens it as a
+        // page of its own, not in a frame.
+        source: "/ekran/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+      {
         // Anyone who knows the serial sees the holder's name and attendance (ADR 0040
         // addendum): keep the page out of search results and its address out of the Referer.
         source: "/sertifika/:path*",

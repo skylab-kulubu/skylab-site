@@ -83,6 +83,20 @@ A guest without an account checks in to an event Session at the door. The door s
 - What the device remembers stays in its `localStorage`, for the next scan. `skylab.kapi.email.v1`: the e-mail of the last check-in core took, for 7 days (`src/lib/door-email-memory.ts`). `skylab.kapi.bilet.v1`: per Event, the access key and the shortened name ("Ayşe Y.") of the ticket last opened at `/bilet/[key]`, offered until 12 hours after the Event ends (`src/lib/door-ticket-memory.ts`). A record past its time is not offered again; it is deleted from the device the next time `/kapi` or a ticket opens there. The page finds the Session's Event through core's `GET /v1/sessions/{id}` and `GET /v1/event-days/{id}`; with a ticket of that Event it shows "Ayşe Y. olarak giriş yap", and "Başka biriyim" deletes the ticket and offers the remembered e-mail, or the form without one. The key alone checks nobody in: core asks for the door QR's token. A ticket core refuses (or an older core that does not know ticket keys) is deleted and the form comes. With storage blocked, the page is the plain form.
 - Core builds the QR's address from `DOOR_QR_GUEST_URL` (core's environment): `https://yildizskylab.com/kapi/{sessionId}` in production, `https://sandbox.yildizskylab.com/kapi/{sessionId}` in the sandbox.
 
+- A person without a ticket gets "Kayıt ol" when core sends `registrationUrl` with `guest_ticket_not_found` (while the Event takes registrations; https only), else is sent to the door staff.
+
+## Attendance display (`/ekran/[key]`)
+
+The rotating attendance QR on a projector or in OBS, without a sign-in. Door staff make the link in the panel; the key in the address is the right to read (contract: core-backend `docs/attendance-display.md`). `?tema=acik` is the light theme; it is dark otherwise.
+
+- The page asks this site's `/ekran/simdi` with the key in the `X-Display-Key` header, and the server asks core's `GET /v1/attendance-displays/{key}/current` over `CORE_INTERNAL_URL` when set, with the visitor's address as `X-Forwarded-For`. Only opening the page puts the key in an address; the site logs none of it.
+- It asks again after core's `refreshAfterSeconds` and replaces only the picture; the page never reloads. After a `429` it waits core's `Retry-After`; after a failure it asks again in 5, 10, then 15 seconds.
+- When core or the network stops answering, the last QR stays until its `expiresAt`, then the screen says "Bağlantı bekleniyor" until the next good answer. How long the QR has left is counted by the server, so a projector computer with a wrong clock does not matter.
+- A core that knows no such link (`404` with `code: not_found`) shows "Ekran bağlantısı geçerli değil". Any other `404` (a proxy while core restarts, a core without the feature) is a failure: the screen waits and asks again.
+- It keeps the screen awake (Screen Wake Lock), hides the cursor, and is `noindex`, `no-referrer` and `no-store`. No page may frame it (`X-Frame-Options: DENY`, `frame-ancestors 'none'`); an OBS browser source opens it as a page of its own. OBS 31 or later: older ones carry a Chromium this site's build does not support (Next.js needs 111).
+- Core makes the address from its `ATTENDANCE_DISPLAY_URL`: `https://yildizskylab.com/ekran/{key}`. Core's feature is off until that is set, so this page goes out first.
+- Never put it in a live stream or a recording: whoever sees the QR can check in from anywhere.
+
 ## Ticket page (`/bilet/[key]`)
 
 The ticket a person gets in the "Biletin hazır" mail (ADR 0082 in skylab-kulubu/e-skylab). It opens without a sign-in: the access key in the address is the right to read, since a guest has no account.
@@ -114,10 +128,10 @@ The club's mobile app (SkyApp) opens the door QR (`/kapi/…`), the ticket page 
 - Both are answered by routes, `200` with `application/json` and no redirect, as the phones require. A change reaches phones within a day or so (Apple's CDN fetches the file again on its own schedule).
 - On iPhone, Safari shows the app's banner on top of every page (`apple-itunes-app`, App Store number `6814198138`, set in `src/app/layout.tsx`); the app gets the page's address, without its query, when it is opened from there.
 
-## skylcn-ui pages (`/kapi`, `/sertifika`, `/bilet`)
+## skylcn-ui pages (`/kapi`, `/sertifika`, `/bilet`, `/ekran`)
 
-The door check-in, the certificate check and the ticket are drawn with [skylcn-ui](https://github.com/skylab-kulubu/skylcn-ui), the club's design system (ADR 0055 in skylab-kulubu/e-skylab). The rest of the site is not, and stays exactly as it is:
+The door check-in, the certificate check, the ticket and the attendance display are drawn with [skylcn-ui](https://github.com/skylab-kulubu/skylcn-ui), the club's design system (ADR 0055 in skylab-kulubu/e-skylab). The rest of the site is not, and stays exactly as it is:
 
 - Only `src/components/skylcn/SkylcnScope.tsx` loads skylcn-ui's theme (`skylcn-scope.css`) and the Space Grotesk and Space Mono fonts; the routes' `layout.tsx` render it. `globals.css` does not import skylcn-ui, since its theme sets the same tokens (`--background`, `--border`, `--radius`…) and base styles on `:root`.
 - These pages use no `next/link`: a stylesheet stays in the document after a client-side navigation, so leaving them is a full page load. `test/skylcn-scope.test.mjs` guards both rules.
-- These pages are always dark, like the rest of the site, which has no theme switch: `SkylcnScope` fixes `data-theme="dark"` on its wrapper and renders no `ThemeScript`, so a light choice (`skylcn:theme`) made in another skylcn-ui product does not apply here.
+- These pages are dark (only `/ekran?tema=acik` is light), like the rest of the site, which has no theme switch: `SkylcnScope` sets `data-theme` on its wrapper and renders no `ThemeScript`, so a light choice (`skylcn:theme`) made in another skylcn-ui product does not apply here.

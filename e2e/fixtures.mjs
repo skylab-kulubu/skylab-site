@@ -27,5 +27,7 @@ export const fixtures = {
   event: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
   // The one address the stand-in's door knows; any other has no registration.
   guestEmail: "deniz@example.com",
+  // The attendance display's key.
+  display: "FFFFFFFFFFFFFFFFFFFFFFFFFF",
   doorToken: "v1.e2e.door-token-not-real",
 };

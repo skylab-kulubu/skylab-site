@@ -152,7 +152,7 @@ test("a forwarded address that is not one plain IP is not passed on to core", ()
 
 test("every page that holds a secret in its address is out of search results and sends no Referer", () => {
   const config = read("next.config.ts");
-  for (const source of ["/kapi/:path*", "/bilet/:path*", "/sertifika/:path*"]) {
+  for (const source of ["/kapi/:path*", "/bilet/:path*", "/sertifika/:path*", "/ekran/:path*"]) {
     const escaped = source.replace(/[/*:]/g, (c) => `\\${c}`);
     const rule = config.match(new RegExp(`source:\\s*"${escaped}",\\s*headers:\\s*\\[([^\\]]*)\\]`));
     assert.ok(rule, `a headers() rule for ${source}`);
@@ -161,8 +161,8 @@ test("every page that holds a secret in its address is out of search results and
   }
 });
 
-test("the ticket's own routes are never cached, indexed or referred", () => {
-  for (const route of ["src/app/bilet/[key]/iptal/route.ts", "src/app/bilet/[key]/girisler/route.ts"]) {
+test("the pages' own routes are never cached, indexed or referred", () => {
+  for (const route of ["src/app/bilet/[key]/iptal/route.ts", "src/app/bilet/[key]/girisler/route.ts", "src/app/ekran/simdi/route.ts"]) {
     const source = read(route);
     assert.match(source, /"Cache-Control": "no-store"/, route);
     assert.match(source, /"X-Robots-Tag": "noindex, nofollow"/, route);

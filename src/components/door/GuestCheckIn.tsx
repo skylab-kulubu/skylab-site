@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Button, Card, cn, Field, Input, Notice } from "@skylab-kulubu/skylcn-ui";
+import { Button, buttonVariants, Card, cn, Field, Input, Notice } from "@skylab-kulubu/skylcn-ui";
 import { CircleAlert, CircleCheck, Clock, Info, Mail, ScanQrCode, WifiOff, type LucideIcon } from "lucide-react";
 import {
   coreApiBase,
@@ -10,6 +10,7 @@ import {
   messageFor,
   outcomeFor,
   presentationFor,
+  registrationUrlFrom,
   retryAfterSeconds,
   TICKET_REFUSED,
   type CheckInOutcome,
@@ -37,7 +38,14 @@ import { suggestEmailFix } from "@/lib/email-typo";
 
 // What this answer is about: the `email` sent, or the holder's `name` on the
 // ticket sent instead. Both null before any was sent.
-type Result = { outcome: CheckInOutcome; retryAfter: number | null; email: string | null; name: string | null };
+type Result = {
+  outcome: CheckInOutcome;
+  retryAfter: number | null;
+  email: string | null;
+  name: string | null;
+  // Where to sign up, with "no ticket" while the Event takes registrations.
+  registrationUrl?: string | null;
+};
 
 const apiBase = coreApiBase(process.env.NODE_ENV, process.env.CORE_API_ORIGIN);
 
@@ -157,6 +165,7 @@ export default function GuestCheckIn({
         retryAfter: retryAfterSeconds(response.headers.get("Retry-After")),
         email: address,
         name,
+        registrationUrl: registrationUrlFrom(problem),
       };
     } catch {
       next = { outcome: "network", retryAfter: null, email: address, name };
@@ -224,8 +233,9 @@ export default function GuestCheckIn({
     ? null
     : ticketRefused
       ? TICKET_REFUSED
-      : messageFor(result.outcome, result.retryAfter, result.email, result.name);
+      : messageFor(result.outcome, result.retryAfter, result.email, result.name, Boolean(result.registrationUrl));
   const suggestion = result?.outcome === "no-ticket" && result.email ? suggestEmailFix(result.email) : null;
+  const signUp = result?.outcome === "no-ticket" && result.email ? result.registrationUrl : null;
   const view = result ? presentationFor(result.outcome) : null;
 
   // A final answer takes the form's place: there is nothing left to type.
@@ -260,16 +270,30 @@ export default function GuestCheckIn({
         role={message.tone === "error" ? "alert" : "status"}
         className="enter-rise pr-3 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         action={
-          suggestion ? (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-auto min-h-7 text-left whitespace-normal [overflow-wrap:anywhere]"
-              onClick={() => takeSuggestion(suggestion)}
-            >
-              {suggestion} mu demek istediniz?
-            </Button>
+          suggestion || signUp ? (
+            <span className="flex flex-col items-start gap-1">
+              {suggestion ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto min-h-7 text-left whitespace-normal [overflow-wrap:anywhere]"
+                  onClick={() => takeSuggestion(suggestion)}
+                >
+                  {suggestion} mu demek istediniz?
+                </Button>
+              ) : null}
+              {signUp ? (
+                <a
+                  href={signUp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ variant: "link", size: "sm", className: "min-h-7" })}
+                >
+                  Kayıt ol
+                </a>
+              ) : null}
+            </span>
           ) : null
         }
       >

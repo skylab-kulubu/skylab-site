@@ -15,11 +15,12 @@ const PAGES = {
   certificate: `/sertifika/${fixtures.certificate.valid}`,
   ticket: `/bilet/${fixtures.ticket.later}`,
   door: `/kapi/${fixtures.session}?dq=${fixtures.doorToken}`,
+  display: `/ekran/${fixtures.display}`,
   notFound: "/boyle-bir-sayfa-yok",
 };
 
-// Pages whose address is a secret: the door token, the ticket key, the serial.
-const SECRET_ADDRESSES = [PAGES.door, PAGES.ticket, PAGES.certificate];
+// Pages whose address is a secret: the door token, the ticket key, the serial, the display's key.
+const SECRET_ADDRESSES = [PAGES.door, PAGES.ticket, PAGES.certificate, PAGES.display];
 
 test("no answer names the framework", async ({ request }) => {
   for (const path of [...Object.values(PAGES), `/sertifika/${fixtures.certificate.valid}.pdf`, "/robots.txt"]) {
@@ -94,6 +95,7 @@ test("the sign-in page writes a hostile callbackUrl back only as data", async ({
   expect(html).not.toContain("<script>window.__pwned=1</script>");
 });
 
+// (The attendance display refuses frames already: attendance-display.spec.mjs.)
 // Known gaps, kept visible here rather than left out. Neither is the site's code alone to
 // decide: the sector audit (7 Dec, 02 A5 / 05 T10) proposes a shared frame/referrer base at
 // the edge and a CSP in the app, a design decision for Kaan and Yusuf.
