@@ -8,6 +8,7 @@ import {
   messageOf,
   qrSource,
   retryAfterMs,
+  stopwatch,
   UNKNOWN_LINK,
   WAITING,
   type DisplayAnswer,
@@ -34,11 +35,12 @@ async function ask(displayKey: string): Promise<DisplayAnswer> {
   }
 }
 
-// The new QR is drawn before it takes the old one's place, so the screen never blinks.
+// The new QR is drawn before it takes the old one's place, so the screen never blinks. A
+// second at most: while the tab or the OBS scene is hidden the browser may put drawing off.
 async function drawn(src: string): Promise<void> {
   const image = new Image();
   image.src = src;
-  await image.decode().catch(() => {});
+  await Promise.race([image.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1000))]);
 }
 
 // The screen in the room. It asks what to show and replaces only that: the page
@@ -54,16 +56,25 @@ export default function AttendanceDisplay({ displayKey }: { displayKey: string |
     let stopped = false;
     let busy = false;
     let failures = 0;
+    let stale = 0;
     // A page woken early (below) still keeps to core's budget and its Retry-After.
-    let notBefore = 0;
+    let sinceAnswer = stopwatch();
+    let pause = 0;
+    // How long what the screen shows still holds.
+    let expiresIn = () => Infinity;
     let next: ReturnType<typeof setTimeout> | undefined;
-    let expiry: ReturnType<typeof setTimeout> | undefined;
+
+    const askAgain = (wait: number, earliest: number) => {
+      sinceAnswer = stopwatch();
+      pause = earliest;
+      next = setTimeout(() => void tick(), wait);
+    };
 
     const tick = async () => {
       if (stopped || busy) return;
       busy = true;
       clearTimeout(next);
-      const askedAt = performance.now();
+      const elapsed = stopwatch();
       const answer = await ask(displayKey);
       const src = answer.kind === "now" && answer.now.svg ? qrSource(answer.now.svg) : null;
       if (src) await drawn(src);
@@ -72,42 +83,62 @@ export default function AttendanceDisplay({ displayKey }: { displayKey: string |
 
       failures = answer.kind === "failed" ? failures + 1 : 0;
       if (answer.kind === "now") {
-        clearTimeout(expiry);
+        // Counted from the question, so the QR goes a moment early rather than late.
+        expiresIn = () => answer.now.validMs - elapsed();
+        if (expiresIn() <= 0) {
+          // The computer slept, or the tab stood still, while the answer came: it is old
+          // already. Asked again at once, then every few seconds should that repeat.
+          expiresIn = () => Infinity;
+          setShown({ kind: "message", message: WAITING });
+          stale += 1;
+          const wait = stale > 1 ? 5000 : 0;
+          askAgain(wait, wait);
+          return;
+        }
+        stale = 0;
         setShown(
           src
             ? { kind: "qr", src, title: answer.now.title }
             : { kind: "message", message: messageOf(answer.now) },
         );
-        // Counted from the question, so the QR goes a moment early rather than late.
-        expiry = setTimeout(
-          () => setShown({ kind: "message", message: WAITING }),
-          askedAt + answer.now.validMs - performance.now(),
-        );
       } else if (answer.kind === "unknown") {
-        clearTimeout(expiry);
+        expiresIn = () => Infinity;
         setShown({ kind: "message", message: UNKNOWN_LINK });
       } else {
         setShown((current) => (current.kind === "nothing" ? { kind: "message", message: WAITING } : current));
       }
       const wait = askAgainMs(answer, failures);
-      notBefore = performance.now() + (answer.kind === "limited" ? wait : 5000);
-      next = setTimeout(() => void tick(), wait);
+      askAgain(wait, answer.kind === "limited" ? wait : 5000);
     };
 
     // The computer woke up or its network came back: do not wait for the timer.
     const wake = () => {
-      if (document.visibilityState === "visible" && performance.now() >= notBefore) void tick();
+      if (document.visibilityState === "visible" && sinceAnswer() >= pause) void tick();
+    };
+
+    // Looked at often instead of one long timer, which would stand still in sleep and
+    // leave an old QR on the screen after it.
+    const expire = () => {
+      if (expiresIn() > 0) return;
+      expiresIn = () => Infinity;
+      setShown({ kind: "message", message: WAITING });
+      wake();
+    };
+    const expiry = setInterval(expire, 500);
+    const woken = () => {
+      expire();
+      wake();
     };
 
     void tick();
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", woken);
+    window.addEventListener("online", woken);
     return () => {
       stopped = true;
       clearTimeout(next);
-      clearTimeout(expiry);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("online", wake);
+      clearInterval(expiry);
+      document.removeEventListener("visibilitychange", woken);
+      window.removeEventListener("online", woken);
     };
   }, [displayKey]);
 

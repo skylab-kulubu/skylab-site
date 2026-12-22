@@ -30,8 +30,8 @@ const QR_TOKEN = ["{}", JSON.stringify({ sub: fixtures.session, evt: fixtures.ev
   .map((part) => Buffer.from(part).toString("base64url"))
   .join(".");
 
-// What the attendance display's link answers now: a state, or "down", "limited", "off"
-// (core without the feature). POST /__e2e/display?mode=… changes it.
+// What the attendance display's link answers now: a state, or "down", "limited",
+// "unknown" (no such link), "off" (core without the feature). POST /__e2e/display?mode=… changes it.
 let display = "active";
 let drawings = 0;
 
@@ -136,7 +136,8 @@ const server = createServer(async (req, res) => {
     return json(res, 200, { display });
   }
   if (path === `/v1/attendance-displays/${fixtures.display}/current`) {
-    if (display === "off") return json(res, 404, { status: 404, code: "not_found" });
+    if (display === "unknown") return json(res, 404, { status: 404, code: "not_found" });
+    if (display === "off") return json(res, 404, { status: 404, code: "route_not_found" });
     if (display === "down") return json(res, 503, { status: 503 });
     if (display === "limited") return json(res, 429, { status: 429, code: "attendance_display_rate_limited" }, { "retry-after": "17" });
     return json(res, 200, displayNow());

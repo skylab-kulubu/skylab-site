@@ -24,7 +24,11 @@ export async function findDisplay(
       signal: AbortSignal.timeout(5000),
       ...(visitor ? { headers: { "X-Forwarded-For": visitor } } : {}),
     });
-    if (response.status === 404) return { kind: "unknown" };
+    if (response.status === 404) {
+      // Only core's own "not found" names the link; a proxy's 404 (core restarting) passes.
+      const problem = (await response.json().catch(() => null)) as { code?: unknown } | null;
+      return { kind: problem?.code === "not_found" ? "unknown" : "failed" };
+    }
     if (response.status === 429) return { kind: "limited", retryMs: retryAfterMs(response.headers.get("Retry-After")) };
     if (!response.ok) return { kind: "failed" };
     const answer = displayFromCore(await response.json(), now());

@@ -81,7 +81,7 @@ export function displayFromCore(body: unknown, now: Date): DisplayNow | null {
   return { ...answer, svg: raw.svg, validMs: Math.min(validMs, LONGEST_QR_MS) };
 }
 
-// What one question came to. `unknown`: no such link (or the feature is off in core).
+// What one question came to. `unknown`: core knows no such link.
 export type DisplayAnswer =
   | { kind: "now"; now: DisplayNow }
   | { kind: "unknown" }
@@ -106,6 +106,16 @@ export function askAgainMs(answer: DisplayAnswer, failures: number): number {
     case "failed":
       return Math.min(5000 * Math.max(1, failures), 15_000);
   }
+}
+
+// How long since now, by the clock that ran further: performance.now() stands still while
+// some computers sleep, and Date.now() goes back when the clock is set.
+export function stopwatch(
+  monotonic: () => number = () => performance.now(),
+  wall: () => number = () => Date.now(),
+): () => number {
+  const [monotonicStart, wallStart] = [monotonic(), wall()];
+  return () => Math.max(monotonic() - monotonicStart, wall() - wallStart);
 }
 
 // The QR as an <img> address: a picture runs no script, whatever core drew.

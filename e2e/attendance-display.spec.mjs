@@ -58,13 +58,50 @@ test("core stops answering: the last QR stays until it expires, then the screen 
   await expect(qr(page)).toBeVisible({ timeout: 20_000 });
 });
 
+test("an answer that is already old is not shown, and is asked again at once", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/ekran/simdi", async (route) => {
+    asked += 1;
+    const response = await route.fetch();
+    const body = await response.json();
+    return route.fulfill({ response, json: asked === 1 ? { ...body, validMs: 0 } : body });
+  });
+  await page.goto(SCREEN);
+  await expect(qr(page)).toBeVisible({ timeout: 4000 });
+  expect(asked).toBe(2);
+});
+
+test("a picture the browser never draws does not stop the screen", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLImageElement.prototype.decode = () => new Promise(() => {});
+  });
+  await page.goto(SCREEN);
+  const first = await qr(page).getAttribute("src");
+  await expect(qr(page)).not.toHaveAttribute("src", first, { timeout: 15_000 });
+});
+
+test("after sleep an expired QR goes and a new one is asked for", async ({ page }) => {
+  await page.goto(SCREEN);
+  await expect(qr(page)).toBeVisible();
+  // Only the wall clock went on; the page's timers and performance.now() stood still.
+  await page.route("**/ekran/simdi", (route) => route.fulfill({ status: 503 }));
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 600_000;
+  });
+  await expect(page.getByRole("heading", { name: "Bağlantı bekleniyor" })).toBeVisible({ timeout: 2000 });
+  await page.unroute("**/ekran/simdi");
+  await expect(qr(page)).toBeVisible({ timeout: 15_000 });
+});
+
 for (const [mode, heading, text] of [
   ["between_sessions", "Panel", "Sıradaki oturum"],
   ["not_started", "Yoklama henüz başlamadı"],
   ["overlap_pick_needed", "Aynı anda birden çok oturum var"],
   ["ended", "Yoklama bitti"],
   ["revoked", "Bu ekran bağlantısı iptal edildi"],
-  ["off", "Ekran bağlantısı geçerli değil"],
+  ["unknown", "Ekran bağlantısı geçerli değil"],
+  ["off", "Bağlantı bekleniyor"],
 ]) {
   test(`${mode}: ${heading}`, async ({ page, request }) => {
     await core(request, mode);

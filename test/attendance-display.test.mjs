@@ -9,6 +9,7 @@ import {
   qrSource,
   retryAfterMs,
   startText,
+  stopwatch,
 } from "../src/lib/attendance-display.ts";
 import { findDisplay } from "../src/lib/attendance-display-core.ts";
 
@@ -81,6 +82,19 @@ test("when to ask again: core's pace, Retry-After, soon after a failure", () => 
   for (const none of [null, "", "soon", "-1"]) assert.equal(retryAfterMs(none), 30_000, String(none));
 });
 
+test("the time since a question goes by the clock that ran further", () => {
+  let [monotonic, wall] = [100, 5_000_000];
+  const elapsed = stopwatch(
+    () => monotonic,
+    () => wall,
+  );
+  monotonic += 2000;
+  wall += 90_000; // slept: only the wall clock went on
+  assert.equal(elapsed(), 90_000);
+  wall -= 3_600_000; // the clock was set back
+  assert.equal(elapsed(), 2000);
+});
+
 test("what the screen says without a QR", () => {
   assert.equal(startText(new Date("2026-12-24T11:05:00Z"), NOW), "24 Aralık 14.05");
   const next = { title: "Panel", startsAt: "19.30" };
@@ -112,7 +126,12 @@ test("the site's server asks core inside the network with the screen's address, 
   assert.equal(calls.length, 1);
 
   const status = (code, headers) => async () => new Response(null, { status: code, headers });
-  assert.deepEqual(await findDisplay(KEY, CORE, { fetchImpl: status(404) }), { kind: "unknown" });
+  const notFound = async () => Response.json({ status: 404, code: "not_found" }, { status: 404 });
+  assert.deepEqual(await findDisplay(KEY, CORE, { fetchImpl: notFound }), { kind: "unknown" });
+  // A proxy's 404, without core's code, is a failure to try again.
+  assert.deepEqual(await findDisplay(KEY, CORE, { fetchImpl: status(404) }), { kind: "failed" });
+  const page = async () => new Response("404 page not found", { status: 404 });
+  assert.deepEqual(await findDisplay(KEY, CORE, { fetchImpl: page }), { kind: "failed" });
   assert.deepEqual(await findDisplay(KEY, CORE, { fetchImpl: status(429, { "Retry-After": "12" }) }), { kind: "limited", retryMs: 12_000 });
   assert.deepEqual(await findDisplay(KEY, CORE, { fetchImpl: status(500) }), { kind: "failed" });
   const down = async () => {
