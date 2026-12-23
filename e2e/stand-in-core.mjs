@@ -56,6 +56,96 @@ function displayNow() {
   };
 }
 
+// The table of fixtures.competition.changing: a state, or "gone" or "down". POST
+// /__e2e/table?mode=… changes it and answers how often it was read since the last change.
+let changing = "live";
+let tableReads = 0;
+
+// Made-up people: a long name, a team, a tie, a hidden and an erased name.
+const QUESTIONS = ["A", "B", "C", "D", "E"];
+const scored = (rank, displayName, solvedKeys, penaltyTime, extra = {}) => ({
+  rank, displayName, score: solvedKeys.length, awards: [], solved: solvedKeys.length, penaltyTime,
+  items: QUESTIONS.map((key) => ({ key, solved: solvedKeys.includes(key) })), ...extra,
+});
+const TEAM = { teamName: "Yarım Kalan Noktalı Virgül", members: ["Can Örnekoğlu", "Su Taslak", "Gizli yarışmacı"] };
+const LIVE_ROWS = [
+  scored(1, "Deniz Örnek", ["A", "B", "C", "D"], 212),
+  scored(2, TEAM.teamName, ["A", "B", "D"], 145, TEAM),
+  scored(2, "Muhammed Abdurrahman Kocaörneklioğlu-Taslakçıoğlu", ["A", "B", "C"], 145),
+  { rank: 4, displayName: "Gizli yarışmacı", score: 2, awards: [], solved: 2, penaltyTime: 98 },
+  scored(5, "Ece Deneme", ["A"], 17),
+  { rank: 6, displayName: "Silinmiş kullanıcı", score: 1, awards: [], solved: 1, penaltyTime: 64 },
+];
+const POINT_ROWS = [
+  { rank: 1, displayName: "Deniz Örnek", score: 1250.5, awards: ["Birincilik", "En hızlı çözüm ödülü"] },
+  { rank: 2, displayName: "Ece Deneme", score: 980, awards: ["İkincilik"] },
+  { rank: 2, displayName: "Muhammed Abdurrahman Kocaörneklioğlu-Taslakçıoğlu", score: 980, awards: ["İkincilik"] },
+  { rank: 4, displayName: "Gizli yarışmacı", score: 640.25, awards: [] },
+  { rank: 5, displayName: "Silinmiş kullanıcı", score: 30, awards: [] },
+];
+
+function competitionTable(slug, state) {
+  const minutes = (n) => new Date(Date.now() + n * 60_000).toISOString();
+  const base = {
+    slug,
+    name: "Örnek Algoritma Yarışması",
+    event: { name: "Örnek Kış Buluşması", startsAt: minutes(-90) },
+    ownerTeam: { code: "AGC", displayName: "AGC" },
+    state,
+  };
+  if (state === "live") return { ...base, freezeAt: minutes(45), rows: slug === fixtures.competition.empty ? [] : LIVE_ROWS };
+  if (state === "published") return { ...base, publishedAt: minutes(-5), version: 1, rows: POINT_ROWS };
+  return { ...base, freezeAt: minutes(-20), rows: LIVE_ROWS };
+}
+
+function answerTable(res, slug) {
+  let state = Object.keys(fixtures.competition).find((name) => fixtures.competition[name] === slug);
+  if (state === "changing") {
+    tableReads += 1;
+    state = changing;
+  }
+  if (state === "empty") state = "live";
+  if (state === "down") return json(res, 503, { status: 503 });
+  if (!["live", "frozen", "ended", "published"].includes(state)) return json(res, 404, { status: 404, code: "not_found" });
+  const brief = state === "live" || state === "ended";
+  // Half of core's ten seconds, so a test does not wait as long
+  return json(res, 200, competitionTable(slug, state), {
+    "cache-control": brief ? "public, max-age=5, stale-while-revalidate=5" : "public, max-age=5, stale-while-revalidate=300",
+  });
+}
+
+const PERIODS = [
+  { slug: "2026-bahar", name: "2026 Bahar", startsOn: "2026-02-15", endsOn: "2026-06-15" },
+  { slug: "2026-guz", name: "2026 Güz", startsOn: "2026-09-15", endsOn: "2027-01-31" },
+];
+
+function answerSeries(res, slug, part, query) {
+  if (slug === fixtures.series.down) return json(res, 503, { status: 503 });
+  const empty = slug === fixtures.series.empty;
+  if (slug !== fixtures.series.slug && !empty) return json(res, 404, { status: 404, code: "not_found" });
+  if (!part) {
+    return json(res, 200, {
+      name: "Örnek Haftalık Yarışmalar",
+      ownerTeam: { code: "AGC", displayName: "AGC" },
+      periods: empty ? [] : PERIODS,
+      seasons: empty ? [] : [{ id: fixtures.series.season, name: "2026-2027" }],
+      currentPeriod: empty ? null : "2026-guz",
+    });
+  }
+  const spring = query.get("period") === "2026-bahar";
+  if (part === "/leaderboard") {
+    const rows = [
+      { rank: 1, displayName: spring ? "Ece Deneme" : "Deniz Örnek", total: spring ? 90 : 140.5, rounds: 3 },
+      { rank: 2, displayName: "Muhammed Abdurrahman Kocaörneklioğlu-Taslakçıoğlu", total: 80, rounds: 2 },
+      { rank: 3, displayName: "Gizli yarışmacı", total: 40, rounds: 1 },
+      { rank: 4, displayName: "Silinmiş kullanıcı", total: 30, rounds: 1 },
+    ];
+    return json(res, 200, { period: null, seasonId: query.get("season"), rows: empty ? [] : rows });
+  }
+  const round = (n, startsAt) => ({ slug: n === 2 ? fixtures.competition.published : `ornek-hafta-${n}-1a2b3c`, name: `Örnek Hafta ${n}`, event: { startsAt } });
+  return json(res, 200, { period: null, items: empty ? [] : [round(1, "2026-10-01T15:00:00Z"), round(2, "2026-10-08T15:00:00Z"), round(3, null)] });
+}
+
 const seen = [];
 
 function json(res, status, body, extra = {}) {
@@ -135,6 +225,12 @@ const server = createServer(async (req, res) => {
     display = url.searchParams.get("mode");
     return json(res, 200, { display });
   }
+  if (path === "/__e2e/table" && req.method === "POST") {
+    const reads = tableReads;
+    tableReads = 0;
+    changing = url.searchParams.get("mode");
+    return json(res, 200, { changing, reads });
+  }
   if (path === `/v1/attendance-displays/${fixtures.display}/current`) {
     if (display === "unknown") return json(res, 404, { status: 404, code: "not_found" });
     if (display === "off") return json(res, 404, { status: 404, code: "route_not_found" });
@@ -166,6 +262,11 @@ const server = createServer(async (req, res) => {
   if (path === "/v1/public/events.ics") {
     res.writeHead(200, { "content-type": "text/calendar" });
     return res.end("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n");
+  }
+
+  if ((match = path.match(/^\/v1\/public\/competitions\/([a-z0-9-]+)\/leaderboard$/))) return answerTable(res, match[1]);
+  if ((match = path.match(/^\/v1\/public\/series\/([a-z0-9-]+)(\/leaderboard|\/competitions)?$/))) {
+    return answerSeries(res, match[1], match[2], url.searchParams);
   }
 
   if ((match = path.match(/^\/v1\/public\/certificates\/([A-F0-9]+)$/))) {

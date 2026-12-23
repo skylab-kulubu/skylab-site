@@ -1,7 +1,8 @@
 /*
  * skylcn-ui, the club's design system (ADR 0055), for the pages drawn with it:
  * the door check-in (/kapi), the certificate check (/sertifika), the ticket
- * (/bilet), the attendance display (/ekran) and the error pages (not-found, error, global-error). It is wired
+ * (/bilet), the attendance display (/ekran), a competition's and a series' table (/yarisma, /seri)
+ * and the error pages (not-found, error, global-error). It is wired
  * the way skylcn-ui's README says, but only SkylcnScope imports it, so it
  * loads with those routes and never with the rest of yildizskylab.com. skylcn-ui's theme sets the same tokens as globals.css
  * (--background, --border, --primary, --radius…) and its own base styles on
@@ -17,12 +18,15 @@
 @import '@skylab-kulubu/skylcn-ui/sources/badge.css';
 @import '@skylab-kulubu/skylcn-ui/sources/button.css';
 @import '@skylab-kulubu/skylcn-ui/sources/card.css';
+@import '@skylab-kulubu/skylcn-ui/sources/data-list.css';
 /* DescriptionList */
 @import '@skylab-kulubu/skylcn-ui/sources/display-extra.css';
 /* ErrorScene, ErrorScenePage (404, ticket and certificate pages) */
 @import '@skylab-kulubu/skylcn-ui/sources/error-scene.css';
 /* Field, Input */
 @import '@skylab-kulubu/skylcn-ui/sources/field.css';
+/* ListPanel, ListItem */
+@import '@skylab-kulubu/skylcn-ui/sources/list.css';
 /* StatusPage */
 @import '@skylab-kulubu/skylcn-ui/sources/month-calendar.css';
 @import '@skylab-kulubu/skylcn-ui/sources/notice.css';
@@ -30,8 +34,10 @@
 @import '@skylab-kulubu/skylcn-ui/sources/scene-offline.css';
 @import '@skylab-kulubu/skylcn-ui/sources/scene-server-error.css';
 @import '@skylab-kulubu/skylcn-ui/sources/skylab-mark.css';
+@import '@skylab-kulubu/skylcn-ui/sources/tabs-nav.css';
 
 @source './';
+@source '../competition';
 @source '../door';
 @source '../display';
 @source '../ticket';
@@ -39,6 +45,8 @@
 @source '../../app/sertifika';
 @source '../../app/bilet';
 @source '../../app/ekran';
+@source '../../app/yarisma';
+@source '../../app/seri';
 
 /*
  * globals.css colours every border and outline outside any cascade layer, which

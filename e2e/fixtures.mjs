@@ -30,4 +30,16 @@ export const fixtures = {
   // The attendance display's key.
   display: "FFFFFFFFFFFFFFFFFFFFFFFFFF",
   doorToken: "v1.e2e.door-token-not-real",
+  // Competitions by what core shows of them; `changing` is set by a test, core cannot read `down`.
+  competition: {
+    live: "ornek-canli-1a2b3c",
+    empty: "ornek-bos-1a2b3c",
+    frozen: "ornek-donmus-1a2b3c",
+    ended: "ornek-bitti-1a2b3c",
+    published: "ornek-ilan-1a2b3c",
+    changing: "ornek-degisen-1a2b3c",
+    down: "ornek-okunamaz-1a2b3c",
+    unknown: "ornek-yok-1a2b3c",
+  },
+  series: { slug: "ornek-seri", empty: "ornek-bos-seri", season: "7a0c6a52-5d0c-4c39-9d0a-0b6f5f0f7d11", down: "ornek-okunamaz-seri" },
 };
