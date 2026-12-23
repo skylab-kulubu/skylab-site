@@ -43,7 +43,7 @@ jobs:
         run: npm run build
 
   e2e:
-    # Playwright installs its browsers' system packages on 24.04 (not on 26.04 yet)
+    # Stays on 24.04 like the other repos' e2e jobs
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
