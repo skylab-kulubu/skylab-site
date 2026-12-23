@@ -1,0 +1,43 @@
+{
+  "source": "core-backend 78bbe92f: the examples of internal/openapi/openapi.json (competition.Public…) and docs/public-competitions.md, with a made-up name",
+  "leaderboard": {
+    "slug": "agc-hafta-1-1f9c2e",
+    "name": "AGC Hafta 1",
+    "event": { "name": "AGC Hafta 1", "startsAt": "2026-12-01T15:00:00Z" },
+    "ownerTeam": { "code": "WEBLAB", "displayName": "WEBLAB · Web Geliştirme" },
+    "state": "frozen",
+    "freezeAt": "2026-12-01T17:30:00Z",
+    "rows": [{ "rank": 1, "displayName": "Deniz Örnek", "score": 50.5, "awards": [] }]
+  },
+  "published": { "state": "published", "publishedAt": "2026-12-01T18:30:00Z", "version": 1 },
+  "publishedRow": { "rank": 1, "displayName": "Deniz Örnek", "score": 50.5, "awards": ["Birincilik"] },
+  "icpcRow": {
+    "rank": 2, "displayName": "Deniz Örnek", "score": 1, "awards": [],
+    "solved": 1, "penaltyTime": 50,
+    "items": [{ "key": "A", "solved": true }, { "key": "B", "solved": false }]
+  },
+  "atcoderRow": {
+    "rank": 1, "displayName": "Deniz Örnek", "score": 50.5, "awards": [],
+    "solved": 3, "penaltySeconds": 963,
+    "items": [{ "key": "A", "solved": true }]
+  },
+  "series": {
+    "name": "AGC",
+    "ownerTeam": { "code": "AGC", "displayName": "AGC" },
+    "periods": [{ "slug": "2026-guz", "name": "2026 Güz", "startsOn": "2026-09-15", "endsOn": "2027-01-31" }],
+    "seasons": [{ "id": "7a0c6a52-5d0c-4c39-9d0a-0b6f5f0f7d11", "name": "2026-2027" }],
+    "currentPeriod": "2026-guz"
+  },
+  "seriesLeaderboard": {
+    "period": { "slug": "2026-guz", "name": "2026 Güz", "startsOn": "2026-09-15", "endsOn": "2027-01-31" },
+    "seasonId": null,
+    "rows": [
+      { "rank": 1, "displayName": "Deniz Örnek", "total": 140.5, "rounds": 3 },
+      { "rank": 2, "displayName": "Gizli yarışmacı", "total": 40, "rounds": 1 }
+    ]
+  },
+  "seriesCompetitions": {
+    "period": { "slug": "2026-guz", "name": "2026 Güz", "startsOn": "2026-09-15", "endsOn": "2027-01-31" },
+    "items": [{ "slug": "agc-hafta-1-1f9c2e", "name": "AGC Hafta 1", "event": { "startsAt": "2026-10-01T15:00:00Z" } }]
+  }
+}
