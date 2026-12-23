@@ -201,15 +201,14 @@ export type StateWords = { label: string; tone: "success" | "info" | "warning" |
 // What the table is, in words, at the moment it was read.
 //
 // Core sends no moment of the closing: an ended table is of its freeze or of the closing,
-// whichever came first, so the page only says what holds for both.
+// whichever came first, so no time is given for it.
 export function stateWords({ state, freezeAt, publishedAt, version }: CompetitionTable, readAt: number): StateWords {
-  const frozen = freezeAt !== null && Date.parse(freezeAt) <= readAt;
   switch (state) {
     case "live":
       return {
         label: "Canlı",
         tone: "success",
-        text: `${freezeAt && !frozen ? `Tablo ${momentText(freezeAt)} anında dondurulacak. ` : ""}Sonuç ilan edilene kadar sıralama değişebilir.`,
+        text: `${freezeAt && Date.parse(freezeAt) > readAt ? `Tablo ${momentText(freezeAt)} anında dondurulacak. ` : ""}Sonuç ilan edilene kadar sıralama değişebilir.`,
       };
     case "frozen":
       return {
@@ -221,9 +220,7 @@ export function stateWords({ state, freezeAt, publishedAt, version }: Competitio
       return {
         label: "Sonuç bekleniyor",
         tone: "warning",
-        text: `Yarışma bitti, sonuç henüz ilan edilmedi. Tablo en son görünen hâliyle duruyor${
-          freezeAt && frozen ? `; ${momentText(freezeAt)} anından sonraki puanlar bu tabloda yok` : ""
-        }.`,
+        text: "Yarışma bitti, sonuç henüz ilan edilmedi. Tablo en son görünen hâliyle duruyor.",
       };
     case "published":
       return {
@@ -237,11 +234,10 @@ export function stateWords({ state, freezeAt, publishedAt, version }: Competitio
 }
 
 // How often an open page asks for the table again (core: every ten seconds while it is live,
-// once a minute otherwise). A published result is final enough to wait for the next visit.
-export function askAgainMs(state: TableState): number | null {
-  if (state === "published") return null;
-  return state === "live" ? 10_000 : 60_000;
-}
+// once a minute otherwise). A published result changes seldom, but it does: a corrected
+// version, a name hidden, the result withdrawn.
+const ASK_AGAIN_MS: Record<TableState, number> = { live: 10_000, frozen: 60_000, ended: 60_000, published: 300_000 };
+export const askAgainMs = (state: TableState) => ASK_AGAIN_MS[state];
 
 // After failures in a row: 10, 20, 30… seconds, a minute at most.
 export const retryMs = (failures: number) => Math.min(10_000 * failures, 60_000);

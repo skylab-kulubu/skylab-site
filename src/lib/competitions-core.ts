@@ -1,8 +1,10 @@
 // The server's reads of core's public Competitions and Series (competitions.ts).
 //
-// However many people have a page open, core is asked once per table and time: the answer is
-// kept in this process's memory for as long as core's Cache-Control says (ten seconds for a
-// live table, a minute for the others), and requests that arrive together share one read.
+// However many people have a page open, core is not asked more often: the answer is kept in
+// this process's memory for as long as core's Cache-Control says (ten seconds for a live
+// table, a minute for the others), and requests that arrive together share one read. The
+// build may give the page and /yarisma/[slug]/tablo a copy of this file each, so a table is
+// read from core once or twice in that time.
 // Next's `fetch(…, { next: { revalidate } })` is not used: it keeps only a 200, so it would go
 // on showing a result core has withdrawn, and its first visitor after a quiet day would see
 // yesterday's table. Here a 404 replaces the kept answer at once.
@@ -41,7 +43,9 @@ const SECOND = 1000;
 const NOT_FOUND_MS = 10 * SECOND;
 // A core that is down is asked this often, whoever is waiting.
 const FAILED_MS = 5 * SECOND;
-const MOST_KEPT = 200;
+// Kept apart, so a flood of made-up addresses only pushes out others of its kind.
+const MOST_FOUND = 200;
+const MOST_MISSED = 50;
 
 export type CoreOptions = {
   coreApiOrigin: string | undefined;
@@ -63,17 +67,24 @@ export function keepingTimes(cacheControl: string | null): { fresh: number; usab
   return { fresh, usable: fresh + seconds("stale-while-revalidate", 0, 0, 300) };
 }
 
-export function competitionReads() {
-  const kept = new Map<string, Kept>();
-  const reading = new Map<string, Promise<Answer<unknown>>>();
+// An answer core gave to `visitor`; `limited` when it was that visitor's spent budget (429).
+type Read = { answer: Answer<unknown>; limited: boolean; visitor: string | null | undefined };
 
-  async function ask(path: string, parse: (body: unknown) => unknown, options: CoreOptions): Promise<Answer<unknown>> {
+export function competitionReads() {
+  const found = new Map<string, Kept>();
+  const missed = new Map<string, Kept>();
+  const reading = new Map<string, Promise<Read>>();
+  const keptOf = (path: string) => found.get(path) ?? missed.get(path);
+
+  async function ask(path: string, parse: (body: unknown) => unknown, options: CoreOptions): Promise<Read> {
     const { coreApiOrigin, coreInternalUrl, visitor, fetchImpl = fetch, now = Date.now } = options;
     const keep = (answer: Answer<unknown>, fresh: number, usable = fresh) => {
-      kept.delete(path);
-      if (kept.size >= MOST_KEPT) kept.delete(kept.keys().next().value!);
+      found.delete(path);
+      missed.delete(path);
+      const kept = answer.kind === "found" ? found : missed;
+      if (kept.size >= (kept === found ? MOST_FOUND : MOST_MISSED)) kept.delete(kept.keys().next().value!);
       kept.set(path, { answer, freshUntil: now() + fresh, usableUntil: now() + usable });
-      return answer;
+      return { answer, limited: false, visitor };
     };
     let limited = false;
     try {
@@ -97,24 +108,29 @@ export function competitionReads() {
     } catch {
       // No answer in time, or one that is not core's: the same as a failure below.
     }
-    const last = kept.get(path);
+    const last = keptOf(path);
     const answer = last?.answer.kind === "found" && now() < last.usableUntil ? last.answer : UNAVAILABLE;
-    // One visitor's spent budget does not hold the others back: the next one asks again.
-    if (limited) return answer;
+    // One visitor's spent budget is not kept for the others.
+    if (limited) return { answer, limited, visitor };
     if (answer === UNAVAILABLE || !last) return keep(UNAVAILABLE, FAILED_MS);
     const left = last.usableUntil - now();
     return keep(answer, Math.min(FAILED_MS, left), left);
   }
 
-  function read<T>(path: string, parse: (body: unknown) => T, options: CoreOptions): Promise<Answer<T>> {
-    const last = kept.get(path);
-    if (last && (options.now ?? Date.now)() < last.freshUntil) return Promise.resolve(last.answer as Answer<T>);
-    let answer = reading.get(path);
-    if (!answer) {
-      answer = ask(path, parse, options).finally(() => reading.delete(path));
-      reading.set(path, answer);
+  async function read<T>(path: string, parse: (body: unknown) => T, options: CoreOptions): Promise<Answer<T>> {
+    for (;;) {
+      const last = keptOf(path);
+      if (last && (options.now ?? Date.now)() < last.freshUntil) return last.answer as Answer<T>;
+      const shared = reading.get(path);
+      if (!shared) break;
+      const { answer, limited, visitor } = await shared;
+      // It was the other visitor's budget that was spent, not this one's: one of those who
+      // waited asks with its own address, the rest share that read.
+      if (!limited || visitor === options.visitor) return answer as Answer<T>;
     }
-    return answer as Promise<Answer<T>>;
+    const own = ask(path, parse, options).finally(() => reading.delete(path));
+    reading.set(path, own);
+    return (await own).answer as Answer<T>;
   }
 
   return {

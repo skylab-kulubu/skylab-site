@@ -4,7 +4,7 @@ import { competitions } from "@/lib/competitions-core";
 import { visitorAddress } from "@/lib/ticket-page";
 
 // The table as it is now, asked by an open /yarisma/[slug] every ten seconds or so. Answered
-// from this process's copy (competitions-core.ts), so a hall that watches costs core one read.
+// from memory (competitions-core.ts), so a hall that watches does not ask core more often.
 export const dynamic = "force-dynamic";
 
 const HEADERS = { "X-Robots-Tag": "noindex, nofollow" };

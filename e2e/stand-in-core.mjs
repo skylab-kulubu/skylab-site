@@ -56,7 +56,8 @@ function displayNow() {
   };
 }
 
-// The table of fixtures.competition.changing: a state, or "gone" or "down". POST
+// The table of fixtures.competition.changing: a state, "corrected" (the result's second
+// version), "gone" or "down". POST
 // /__e2e/table?mode=… changes it and answers how often it was read since the last change.
 let changing = "live";
 let tableReads = 0;
@@ -94,7 +95,7 @@ function competitionTable(slug, state) {
     state,
   };
   if (state === "live") return { ...base, freezeAt: minutes(45), rows: slug === fixtures.competition.empty ? [] : LIVE_ROWS };
-  if (state === "published") return { ...base, publishedAt: minutes(-5), version: 1, rows: POINT_ROWS };
+  if (state === "published") return { ...base, publishedAt: minutes(-5), rows: POINT_ROWS };
   return { ...base, freezeAt: minutes(-20), rows: LIVE_ROWS };
 }
 
@@ -105,11 +106,13 @@ function answerTable(res, slug) {
     state = changing;
   }
   if (state === "empty") state = "live";
+  const version = state === "corrected" ? 2 : 1;
+  if (version === 2) state = "published";
   if (state === "down") return json(res, 503, { status: 503 });
   if (!["live", "frozen", "ended", "published"].includes(state)) return json(res, 404, { status: 404, code: "not_found" });
   const brief = state === "live" || state === "ended";
   // Half of core's ten seconds, so a test does not wait as long
-  return json(res, 200, competitionTable(slug, state), {
+  return json(res, 200, { ...competitionTable(slug, state), ...(state === "published" ? { version } : {}) }, {
     "cache-control": brief ? "public, max-age=5, stale-while-revalidate=5" : "public, max-age=5, stale-while-revalidate=300",
   });
 }

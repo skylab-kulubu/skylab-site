@@ -84,6 +84,31 @@ test("an open page follows the table without a reload, and leaves it when it is 
   await comes(page.getByRole("heading", { name: "Gösterilecek bir sonuç yok" }));
 });
 
+test("a published result on the screen is corrected, and goes when it is withdrawn", async ({ page, request }) => {
+  await setTable(request, "published");
+  await page.clock.install();
+  // What the test before left in the site's memory is a few seconds old at most
+  await expect(async () => {
+    await page.goto(`/yarisma/${competition.changing}`);
+    await expect(page.getByText(/tarihinde ilan edildi\.$/)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await page.evaluate(() => (window.sameDocument = true));
+
+  await setTable(request, "corrected");
+  await expect(async () => {
+    await page.clock.runFor(300_000);
+    await expect(page.getByText(/yeniden ilan edildi \(2\. sürüm\)/)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  expect(await page.evaluate(() => window.sameDocument)).toBe(true);
+
+  // Withdrawn: back at the tab the reader does not wait for the five minutes
+  await setTable(request, "gone");
+  await expect(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("heading", { name: "Gösterilecek bir sonuç yok" })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+});
+
 test("many readers are a read of core or two, and an unchanged table is an empty 304", async ({ request }) => {
   await setTable(request, "live");
   // Longer than the stand-in's max-age and a kept failure, whatever the test before left

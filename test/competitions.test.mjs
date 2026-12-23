@@ -9,6 +9,8 @@ import {
   isSlug,
   momentText,
   parseSeries,
+  parseSeriesRounds,
+  parseSeriesRows,
   parseTable,
   periodText,
   pointsText,
@@ -18,6 +20,8 @@ import {
 } from "../src/lib/competitions.ts";
 import { competitionReads, keepingTimes } from "../src/lib/competitions-core.ts";
 
+// Copied from core's own examples; see its `source`.
+const EXAMPLES = JSON.parse(readFileSync(new URL("./core-public-competitions.json", import.meta.url), "utf8"));
 const CORE = "https://sandbox-api.yildizskylab.com";
 const SLUG = "ornek-yarisma-1f9c2e";
 // core-backend docs/public-competitions.md, with fields it does not promise.
@@ -87,6 +91,48 @@ test("only the promised fields of core's answer are kept, names as core writes t
   }
 });
 
+test("core's own examples are read whole", () => {
+  const { leaderboard, published, publishedRow, icpcRow, atcoderRow } = EXAMPLES;
+  const row = (raw) => parseTable({ ...leaderboard, rows: [raw] }).rows[0];
+  const plain = { rank: 1, name: "Deniz Örnek", members: [], score: 50.5, awards: [], solved: null, solvedKeys: [], penalty: "" };
+
+  assert.deepEqual(parseTable(leaderboard), {
+    name: "AGC Hafta 1",
+    eventName: "AGC Hafta 1",
+    startsAt: "2026-12-01T15:00:00Z",
+    organizer: "WEBLAB · Web Geliştirme",
+    state: "frozen",
+    freezeAt: "2026-12-01T17:30:00Z",
+    publishedAt: null,
+    version: 0,
+    rows: [plain],
+  });
+  const result = parseTable({ ...leaderboard, freezeAt: undefined, ...published, rows: [publishedRow] });
+  assert.deepEqual([result.state, result.publishedAt, result.version, result.freezeAt], ["published", "2026-12-01T18:30:00Z", 1, null]);
+  assert.deepEqual(result.rows, [{ ...plain, awards: ["Birincilik"] }]);
+  assert.deepEqual(row(icpcRow), { ...plain, rank: 2, score: 1, solved: 1, solvedKeys: ["A"], penalty: "50 dk" });
+  assert.deepEqual(row(atcoderRow), { ...plain, solved: 3, solvedKeys: ["A"], penalty: "16 dk 3 sn" });
+
+  // A penalty of nothing is still a penalty time, and an Event may have no date
+  assert.equal(row({ ...atcoderRow, penaltySeconds: 0 }).penalty, "0 dk 0 sn");
+  assert.equal(row({ ...icpcRow, penaltyTime: 0 }).penalty, "0 dk");
+  assert.equal(parseTable({ ...leaderboard, event: { name: "AGC Hafta 1", startsAt: null } }).startsAt, null);
+
+  assert.deepEqual(parseSeries(EXAMPLES.series), {
+    name: "AGC",
+    organizer: "AGC",
+    periods: EXAMPLES.series.periods,
+    seasons: EXAMPLES.series.seasons,
+    currentPeriod: "2026-guz",
+  });
+  assert.equal(parseSeries({ ...EXAMPLES.series, currentPeriod: null }).currentPeriod, null);
+  assert.deepEqual(parseSeriesRows(EXAMPLES.seriesLeaderboard), [
+    { rank: 1, name: "Deniz Örnek", total: 140.5, rounds: 3 },
+    { rank: 2, name: "Gizli yarışmacı", total: 40, rounds: 1 },
+  ]);
+  assert.deepEqual(parseSeriesRounds(EXAMPLES.seriesCompetitions), [{ slug: "agc-hafta-1-1f9c2e", name: "AGC Hafta 1", startsAt: "2026-10-01T15:00:00Z" }]);
+});
+
 test("every state is named, and nothing core does not say is claimed", () => {
   const table = parseTable(LIVE);
   const at = Date.parse("2026-12-24T14:00:00Z");
@@ -105,7 +151,8 @@ test("every state is named, and nothing core does not say is claimed", () => {
   // Core gives no closing time: a contest that closed before its freeze has the table of the closing.
   assert.equal(words({ state: "ended" }).label, "Sonuç bekleniyor");
   assert.equal(words({ state: "ended" }).text, "Yarışma bitti, sonuç henüz ilan edilmedi. Tablo en son görünen hâliyle duruyor.");
-  assert.match(words({ state: "ended" }, at + 3_600_000).text, /24 Aralık 2026 17\.30 anından sonraki puanlar bu tabloda yok\.$/);
+  // So once the freeze time has passed too, whichever it was: no time is named.
+  assert.equal(words({ state: "ended" }, at + 3_600_000).text, words({ state: "ended" }).text);
 
   const published = { state: "published", publishedAt: "2026-12-24T22:30:00Z", version: 1 };
   assert.deepEqual(words(published), { label: "İlan edilen sonuç", tone: "brand", text: "25 Aralık 2026 tarihinde ilan edildi." });
@@ -119,8 +166,8 @@ test("times are Istanbul's, figures Turkish", () => {
   assert.equal(periodText({ slug: "g", name: "Güz", startsOn: "2026-09-15", endsOn: "2027-01-31" }), "15 Eylül 2026 – 31 Ocak 2027");
 });
 
-test("a live table is asked again every ten seconds, a standing one every minute, a published one never", () => {
-  assert.deepEqual(["live", "frozen", "ended", "published"].map(askAgainMs), [10_000, 60_000, 60_000, null]);
+test("a live table is asked again every ten seconds, a standing one every minute, a published one every five", () => {
+  assert.deepEqual(["live", "frozen", "ended", "published"].map(askAgainMs), [10_000, 60_000, 60_000, 300_000]);
   assert.deepEqual([1, 2, 6, 50].map(retryMs), [10_000, 20_000, 60_000, 60_000]);
 });
 
@@ -200,6 +247,37 @@ test("one visitor's spent budget does not hold the next one back", async () => {
   assert.equal((await reads.table(SLUG, core.options)).kind, "found");
 });
 
+test("those who shared a read refused for another's budget ask with their own address", async () => {
+  // The first two addresses have spent their budget
+  const spent = ["203.0.113.1", "203.0.113.2"];
+  const run = async (visitors) => {
+    const asked = [];
+    const reads = competitionReads();
+    const answers = await Promise.all(
+      visitors.map((visitor) =>
+        reads.table(SLUG, {
+          coreApiOrigin: CORE,
+          visitor,
+          fetchImpl: async (_, init) => {
+            asked.push(init.headers["X-Forwarded-For"]);
+            return spent.includes(asked.at(-1)) ? answer(429, {}) : live();
+          },
+        }),
+      ),
+    );
+    return { asked, kinds: answers.map(({ kind }) => kind) };
+  };
+
+  const others = Array.from({ length: 50 }, (_, i) => `198.51.100.${i}`);
+  // Each spent address asks once, however many requests it has; the others share one read
+  const { asked, kinds } = await run([spent[0], spent[0], spent[1], ...others]);
+  assert.deepEqual(asked, [...spent, others[0]]);
+  assert.deepEqual(kinds.slice(0, 2), ["unavailable", "unavailable"]);
+  assert.deepEqual(new Set(kinds.slice(3)), new Set(["found"]));
+  // And nobody asks without end
+  assert.deepEqual(await run([spent[0], spent[1], spent[0]]), { asked: spent, kinds: ["unavailable", "unavailable", "unavailable"] });
+});
+
 test("core is asked over the internal network with the visitor's address", async () => {
   const core = stage();
   await competitionReads().table(SLUG, { ...core.options, coreInternalUrl: "http://core:8080", visitor: "203.0.113.7" });
@@ -207,15 +285,32 @@ test("core is asked over the internal network with the visitor's address", async
   assert.deepEqual(core.calls[0].init.headers, { "X-Forwarded-For": "203.0.113.7" });
 });
 
-test("a flood of made-up addresses does not grow the memory without end", async () => {
-  const core = stage(() => answer(404, { code: "not_found" }));
+test("a flood of made-up addresses neither grows the memory without end nor pushes a table out", async () => {
+  const core = stage();
   const reads = competitionReads();
-  for (let i = 0; i < 300; i += 1) await reads.table(`yok-${i}`, core.options);
-  // The oldest was dropped, the newest is kept
-  await reads.table("yok-299", core.options);
-  assert.equal(core.calls.length, 300);
-  await reads.table("yok-0", core.options);
-  assert.equal(core.calls.length, 301);
+  await reads.table(SLUG, core.options);
+  for (const next of [() => answer(404, { code: "not_found" }), () => answer(503, {})]) {
+    core.next = next;
+    core.calls.length = 0;
+    for (let i = 0; i < 300; i += 1) await reads.table(`yok-${next().status}-${i}`, core.options);
+    assert.equal(core.calls.length, 300);
+    assert.equal((await reads.table(SLUG, core.options)).kind, "found");
+    // The newest is kept, the oldest was dropped
+    await reads.table(`yok-${next().status}-299`, core.options);
+    assert.equal(core.calls.length, 300);
+    await reads.table(`yok-${next().status}-0`, core.options);
+    assert.equal(core.calls.length, 301);
+  }
+});
+
+test("the tables kept have an end too", async () => {
+  const core = stage();
+  const reads = competitionReads();
+  for (let i = 0; i < 201; i += 1) await reads.table(`var-${i}`, core.options);
+  await reads.table("var-1", core.options);
+  assert.equal(core.calls.length, 201);
+  await reads.table("var-0", core.options);
+  assert.equal(core.calls.length, 202);
 });
 
 const SERIES = {

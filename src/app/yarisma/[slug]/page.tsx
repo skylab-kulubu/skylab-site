@@ -14,7 +14,8 @@ type Props = {
   searchParams: Promise<{ tema?: string | string[] }>;
 };
 
-// Asked for the metadata and for the page: core is asked once (competitions-core.ts).
+// For the metadata and for the page: the second finds the first one's answer in memory, or
+// shares its read (competitions-core.ts).
 async function readTable(slug: string) {
   const request = await headers();
   return competitions.table(slug, {

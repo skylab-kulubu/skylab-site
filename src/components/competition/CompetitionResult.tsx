@@ -19,23 +19,21 @@ type Shown = { table: CompetitionTable; readAt: number };
 
 const detail = "text-2xs leading-relaxed wrap-anywhere text-muted-foreground";
 
-// The table kept current while the page is open: asked again as often as its state needs,
-// not while the tab is hidden. The page never reloads for it, unless the table is gone.
+// The table kept current while the page is open: asked again as often as its state needs and
+// when the reader comes back to the tab, not while it is hidden. The page never reloads for
+// it, unless the table is gone.
 function useCurrent(slug: string, first: Shown): Shown & { late: boolean } {
   const [shown, setShown] = useState(first);
   const [late, setLate] = useState(false);
   const every = askAgainMs(shown.table.state);
 
   useEffect(() => {
-    if (every === null) return;
     let stopped = false;
     let failures = 0;
     let busy = false;
-    let due = Date.now() + every;
     let next: ReturnType<typeof setTimeout> | undefined;
 
     const wait = (ms: number) => {
-      due = Date.now() + ms;
       clearTimeout(next);
       next = setTimeout(() => void tick(), ms);
     };
@@ -61,10 +59,7 @@ function useCurrent(slug: string, first: Shown): Shown & { late: boolean } {
         wait(retryMs(failures));
       }
     };
-    // Back at the tab, or awake: at once when the time has passed.
-    const back = () => {
-      if (document.visibilityState === "visible" && Date.now() >= due) void tick();
-    };
+    const back = () => void tick();
 
     wait(every);
     document.addEventListener("visibilitychange", back);
