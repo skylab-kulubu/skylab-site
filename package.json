@@ -6,8 +6,6 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "sync": "cms-sync --app-root ./src/app",
     "test": "node --test test/*.mjs"
   },
@@ -27,7 +25,6 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@opennextjs/cloudflare": "^1.20.20",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^26.6.6",
@@ -39,7 +36,6 @@
     "eslint-config-next": "^16.4.6",
     "postcss": "^8.5.31",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.3",
-    "wrangler": "^4.98.0"
+    "typescript": "^6.0.3"
   }
 }
