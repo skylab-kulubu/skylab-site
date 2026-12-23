@@ -59,7 +59,9 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Chromium
-        run: npx playwright install --with-deps chromium
+        # No --with-deps: the runner image has Chrome, so Chromium's libraries are there; apt would add
+        # only fonts no test looks at, and a slow mirror took minutes
+        run: npx playwright install --only-shell chromium
       - name: Build against the stand-in core
         env:
           API_BASE_URL: http://127.0.0.1:48711
