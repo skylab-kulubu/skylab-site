@@ -12,6 +12,7 @@ import {
 import { BadgeCheck, BadgeX, Download, House } from "lucide-react";
 import LinkButton from "@/components/skylcn/LinkButton";
 import { attendanceLine, type CertificateAttendance } from "@/lib/certificate-attendance";
+import { certificateDate } from "@/lib/certificate-date";
 import { certificateLookupUrl } from "@/lib/certificate-lookup";
 import { certificatePdfPath } from "@/lib/certificate-pdf";
 import { SERIAL_PATTERN } from "@/lib/certificate-serial";
@@ -72,12 +73,6 @@ async function findCertificate(serial: string): Promise<LookupResult> {
   } catch {
     return { kind: "unavailable" };
   }
-}
-
-function formattedDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" }).format(date);
 }
 
 function HomeButton({ label }: { label: string }) {
@@ -153,9 +148,9 @@ function CertificateDetails({ certificate }: { certificate: PublicCertificate })
   const details: DescriptionItem[] = [
     { label: "Düzenleyen", value: organizerName(certificate.organizerName ?? "", certificate.ownerTeam ?? "") },
     ...(coOrganizers ? [{ label: "Ortak düzenleyen", value: coOrganizers }] : []),
-    { label: "Verilme tarihi", value: formattedDate(certificate.issuedAt) },
+    { label: "Verilme tarihi", value: certificateDate(certificate.issuedAt) },
     ...(!valid && certificate.revokedAt
-      ? [{ label: "İptal tarihi", value: formattedDate(certificate.revokedAt) }]
+      ? [{ label: "İptal tarihi", value: certificateDate(certificate.revokedAt) }]
       : []),
     ...(attendance ? [{ label: "Katılım", value: attendance }] : []),
     {
