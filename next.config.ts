@@ -82,6 +82,11 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      // A competition's and a series' table name people: public, but not for search results.
+      ...["/yarisma/:path*", "/seri/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       {
         // Anyone who knows the serial sees the holder's name and attendance (ADR 0040
         // addendum): keep the page out of search results and its address out of the Referer.

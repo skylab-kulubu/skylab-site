@@ -119,6 +119,19 @@ A certificate's PDF opens on the club's address, `/sertifika/{serial}.pdf`, besi
 - A serial that is not 16 or 32 hex characters is `404` without asking core. Core's `404`, `410` and `429` pass through as they are; core gets 15 seconds (`504` past them), core down or anything else is `502`. A compressed answer is handed on without its `Content-Length` (fetch decodes the body).
 - Core is asked as for `/bilet`: over `CORE_INTERNAL_URL` when set, with the visitor's address as `X-Forwarded-For`, since core limits its public certificate routes per client. Core's own PDF address keeps working for the links already sent.
 
+## Competition tables (`/yarisma/[slug]`, `/seri/[slug]`)
+
+A competition's table and a series' table, for anyone, without a sign-in. The site's server reads core's public routes (contract: core-backend `docs/public-competitions.md`); the browser never calls core for them.
+
+- `/yarisma/{slug}` reads `GET /v1/public/competitions/{slug}/leaderboard`, which has the table while the organizers show one and the published result after. The page says which it is: "Canlı" (with when it was read), "Donmuş tablo" (with the moment it is of), "Sonuç bekleniyor" (ended, not published) or "İlan edilen sonuç". `?tema=acik` is the light theme, for a projector; it is dark otherwise.
+- Core answers `404` alike for a competition that has not started, one whose table is not open to everyone, a cancelled one, a wrong slug and while `PUBLIC_COMPETITIONS` is off, so the page says "Gösterilecek bir sonuç yok" without a reason. Only core's own `404` (`code: not_found`) counts; any other answer, a proxy's `404` and a core without the route included, is "Sonuçlar şu an okunamıyor". A slug that is not `a-z`, digits and single dashes, at most 100 characters, is `404` without asking core.
+- `/seri/{slug}` shows the current period; `?donem={period slug}` and `?yil={season id}` choose another. A period or a season the series does not have is `404` without asking core for its table. Core lists the competitions of a period, not of a year, so a year has no such list.
+- Names are shown as core sends them, "Silinmiş kullanıcı" and "Gizli yarışmacı" included. The pages are `noindex` and log nothing.
+
+**How core is spared** (`src/lib/competitions-core.ts`): each answer is kept in the server's memory for core's own `max-age` (ten seconds for a live table, a minute for the others; a `404` ten seconds), and requests that arrive together share one read. The build may give the page and `/yarisma/{slug}/tablo` a memory each, so a table is read from core once or twice in that time, however many people watch. When a shared read was refused for one visitor's spent budget (`429`), those who waited for it ask again with an address of their own. Answers without a table are kept apart, in a smaller number, so made-up addresses do not push real tables out. While core cannot be read the last answer stays for core's `stale-while-revalidate`, then the page says so; a `404` replaces it at once. An open page asks this site, not core, at `/yarisma/{slug}/tablo`: every ten seconds while the table is live, once a minute while it is frozen or its result is awaited, every five minutes once the result is published (a corrected version or a withdrawn result then shows), and when the reader comes back to the tab; not while the tab is hidden. The answer has an `ETag`, so an unchanged table is an empty `304`.
+
+Core is asked as for `/bilet`: over `CORE_INTERNAL_URL` when set, with the visitor's address as `X-Forwarded-For`, since core limits these routes per client.
+
 ## Mobile app files (`/.well-known/`)
 
 The club's mobile app (SkyApp) opens the door QR (`/kapi/…`), the ticket page (`/bilet/…`) and a certificate (`/sertifika/…`) when the person has it installed; every other address of the site, and the certificate's PDF, stays in the browser. The app may also use the passkeys made on this site. All values are in `src/lib/app-links.ts`; `test/app-links.test.mjs` and `e2e/app-links.spec.mjs` guard them.
@@ -128,10 +141,10 @@ The club's mobile app (SkyApp) opens the door QR (`/kapi/…`), the ticket page 
 - Both are answered by routes, `200` with `application/json` and no redirect, as the phones require. A change reaches phones within a day or so (Apple's CDN fetches the file again on its own schedule).
 - On iPhone, Safari shows the app's banner on top of every page (`apple-itunes-app`, App Store number `6814198138`, set in `src/app/layout.tsx`); the app gets the page's address, without its query, when it is opened from there.
 
-## skylcn-ui pages (`/kapi`, `/sertifika`, `/bilet`, `/ekran`)
+## skylcn-ui pages (`/kapi`, `/sertifika`, `/bilet`, `/ekran`, `/yarisma`, `/seri`)
 
-The door check-in, the certificate check, the ticket and the attendance display are drawn with [skylcn-ui](https://github.com/skylab-kulubu/skylcn-ui), the club's design system (ADR 0055 in skylab-kulubu/e-skylab). The rest of the site is not, and stays exactly as it is:
+The door check-in, the certificate check, the ticket, the attendance display and the competition tables are drawn with [skylcn-ui](https://github.com/skylab-kulubu/skylcn-ui), the club's design system (ADR 0055 in skylab-kulubu/e-skylab). The rest of the site is not, and stays exactly as it is:
 
 - Only `src/components/skylcn/SkylcnScope.tsx` loads skylcn-ui's theme (`skylcn-scope.css`) and the Space Grotesk and Space Mono fonts; the routes' `layout.tsx` render it. `globals.css` does not import skylcn-ui, since its theme sets the same tokens (`--background`, `--border`, `--radius`…) and base styles on `:root`.
 - These pages use no `next/link`: a stylesheet stays in the document after a client-side navigation, so leaving them is a full page load. `test/skylcn-scope.test.mjs` guards both rules.
-- These pages are dark (only `/ekran?tema=acik` is light), like the rest of the site, which has no theme switch: `SkylcnScope` sets `data-theme` on its wrapper and renders no `ThemeScript`, so a light choice (`skylcn:theme`) made in another skylcn-ui product does not apply here.
+- These pages are dark (only `/ekran?tema=acik` and `/yarisma?tema=acik` are light), like the rest of the site, which has no theme switch: `SkylcnScope` sets `data-theme` on its wrapper and renders no `ThemeScript`, so a light choice (`skylcn:theme`) made in another skylcn-ui product does not apply here.

@@ -14,15 +14,15 @@ const mono = Space_Mono({
 });
 
 // The frame of the pages drawn with skylcn-ui (ADR 0055): /kapi, /sertifika, /bilet,
-// /ekran
+// /ekran, /yarisma, /seri
 // and the error pages (not-found, error, global-error).
 // Their route layouts render it, so skylcn-scope.css and the Space fonts load with
 // those routes only. These pages carry no next/link: a stylesheet stays in the
 // document after a client-side navigation, so leaving them is a full page load and
 // skylcn-ui's theme never reaches another page of the site.
 // They are dark, like the rest of the site, which has no theme switch: data-theme is
-// fixed on the wrapper and no script reads a remembered choice. Only the attendance
-// display (/ekran) may pass `theme`, from its address, for a light room.
+// fixed on the wrapper and no script reads a remembered choice. Only the pages shown on a
+// projector (/ekran and /yarisma) may pass `theme`, from their address, for a light room.
 // `wide` lines the header up with a page wider than the door's single form;
 // `label` is the name beside the mark; `bare` leaves the header out.
 export default function SkylcnScope({
