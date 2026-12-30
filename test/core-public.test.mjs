@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   calendarUrls,
   coreOrigin,
+  readPastEvents,
   readRoster,
   teamPeople,
 } from "../src/lib/core-public.ts";
@@ -72,4 +73,75 @@ test("a team that lists only its leaders is read from /leaders; an error is no r
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+// Runs read() against `answers`, one fetch each (a function throws), with the clock at `now`.
+async function withCore(answers, body) {
+  const realFetch = globalThis.fetch;
+  const realNow = Date.now;
+  let now = realNow();
+  let asked = 0;
+  Date.now = () => now;
+  globalThis.fetch = async () => {
+    asked += 1;
+    const answer = answers.shift();
+    if (typeof answer === "function") return answer();
+    return answer;
+  };
+  try {
+    await body({ later: (ms) => (now += ms), asked: () => asked });
+  } finally {
+    globalThis.fetch = realFetch;
+    Date.now = realNow;
+  }
+}
+
+const offline = () => {
+  throw new TypeError("fetch failed");
+};
+const past = (name) => Response.json({ items: [{ id: name, name }] });
+
+test("a failed read is not kept: the next visitor asks core again", async () => {
+  for (const [origin, failure] of [
+    ["https://down.test", offline],
+    ["https://busy.test", new Response("", { status: 503 })],
+    ["https://limited.test", new Response("", { status: 429 })],
+    ["https://odd.test", Response.json({})],
+  ]) {
+    await withCore([failure, past("Söyleşi")], async ({ asked }) => {
+      assert.equal(await readPastEvents(origin), null);
+      assert.equal((await readPastEvents(origin))?.[0].name, "Söyleşi", origin);
+      assert.equal(asked(), 2);
+    });
+  }
+});
+
+test("one failure leaves the last good answer on the page and core is asked again soon", async () => {
+  const origin = "https://hiccup.test";
+  await withCore([past("Eski"), offline, past("Yeni")], async ({ later, asked }) => {
+    assert.equal((await readPastEvents(origin))?.[0].name, "Eski");
+    later(61_000);
+    assert.equal((await readPastEvents(origin))?.[0].name, "Eski");
+    assert.equal((await readPastEvents(origin))?.[0].name, "Eski");
+    assert.equal(asked(), 2, "core is not asked by every visitor while it fails");
+    later(11_000);
+    assert.equal((await readPastEvents(origin))?.[0].name, "Yeni");
+  });
+});
+
+test("a roster core no longer lists is gone at once, and a last good one does not stay for good", async () => {
+  const members = () => Response.json({ team: "X", count: 1, members: [{ firstName: "A", lastName: "B" }] });
+  const none = () => new Response("", { status: 404 });
+  await withCore([members(), none, none], async ({ later }) => {
+    assert.equal((await readRoster("https://gone.test", "X"))?.count, 1);
+    later(61_000);
+    assert.equal(await readRoster("https://gone.test", "X"), null);
+  });
+  await withCore([members(), offline, offline], async ({ later }) => {
+    assert.equal((await readRoster("https://long.test", "X"))?.count, 1);
+    later(30 * 60_000);
+    assert.equal((await readRoster("https://long.test", "X"))?.count, 1);
+    later(31 * 60_000);
+    assert.equal(await readRoster("https://long.test", "X"), null);
+  });
 });
