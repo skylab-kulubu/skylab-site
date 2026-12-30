@@ -27,9 +27,10 @@ for (const { name, withNames, without, ready } of PAGES) {
   test(`${name}: the co-organizers are named and fit a phone`, async ({ page }) => {
     await page.goto(withNames);
     await expect(ready(page)).toBeVisible();
-    await expect(page.getByText("Ortak düzenleyen")).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByText("Ortak düzenleyen")).toBeVisible();
 
-    const names = page.getByText(fixtures.coOrganizerNames);
+    const names = main.getByText(fixtures.coOrganizerNames);
     await expect(names).toBeVisible();
     const box = await names.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
