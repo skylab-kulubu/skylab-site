@@ -27,6 +27,7 @@ for (const { name, withNames, without, ready } of PAGES) {
   test(`${name}: the co-organizers are named and fit a phone`, async ({ page }) => {
     await page.goto(withNames);
     await expect(ready(page)).toBeVisible();
+    // While the ticket streams in, React keeps a hidden copy outside <main> for a moment.
     const main = page.getByRole("main");
     await expect(main.getByText("Ortak düzenleyen")).toBeVisible();
 
