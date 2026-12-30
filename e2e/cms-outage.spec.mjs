@@ -23,7 +23,7 @@ for (const mode of ["hang", "down"]) {
   for (const [name, path, content] of PAGES) {
     test(`the CMS ${mode === "hang" ? "never answers" : "answers 503"}: ${name} opens`, async ({ page, request }) => {
       await cms(request, mode);
-      // The site waits 3 seconds for the CMS; without a limit this would run into the timeout.
+      // The site waits 3 seconds for the CMS (then not at all for 10 seconds); without a limit this would run into the timeout.
       const response = await page.goto(path, { waitUntil: "commit", timeout: 15_000 });
       expect(response.status()).toBe(200);
       await expect(content(page).first()).toBeVisible();

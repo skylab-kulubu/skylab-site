@@ -10,7 +10,7 @@
 //
 // Core's origin is CORE_API_ORIGIN (next.config.ts, from API_BASE_URL at
 // build time), production core when the image was built without it.
-import { stillGood, type LastGood } from "./last-good.ts";
+import { RETRY_MS, stillGood, type LastGood } from "./last-good.ts";
 
 const PRODUCTION_CORE = "https://api.yildizskylab.com";
 
@@ -88,17 +88,16 @@ export function teamPeople(roster: Roster | null): TeamPeople {
 
 // The rosters are read at most once a minute per team (core's public team routes share a
 // budget of 120 requests a minute per client address, and the site's server is one address).
+// After a failed read it is asked again RETRY_MS later: a dozen reads every ten seconds stay
+// within that budget.
 const ROSTER_TTL_MS = 60_000;
-// After a failed read the answer before it stands in (LAST_GOOD_MS) and core is asked again
-// this much later: a dozen reads every ten seconds stay within that budget.
-const RETRY_MS = 10_000;
 
 type Kept<T> = { until: number; value: Promise<T | null>; last?: LastGood<T | null> };
 
 /**
  * read()'s answer, kept for a minute; the read itself is kept, so requests that arrive
- * together while it runs share it. A read that fails (it throws) is not kept: the answer
- * before it stands in, and with none it is null this once and the next request asks again.
+ * together while it runs share it. After a read that fails (it throws) the answer before it
+ * stands in (LAST_GOOD_MS), null with none, until core is asked again RETRY_MS later.
  */
 function keptMinute<T>(cache: Map<string, Kept<T>>, key: string, read: () => Promise<T | null>): Promise<T | null> {
   const kept = cache.get(key);
@@ -112,12 +111,8 @@ function keptMinute<T>(cache: Map<string, Kept<T>>, key: string, read: () => Pro
         return value;
       },
       () => {
-        if (stillGood(entry.last)) {
-          entry.until = Date.now() + RETRY_MS;
-          return entry.last.value;
-        }
-        cache.delete(key);
-        return null;
+        entry.until = Date.now() + RETRY_MS;
+        return stillGood(entry.last) ? entry.last.value : null;
       },
     ),
   };

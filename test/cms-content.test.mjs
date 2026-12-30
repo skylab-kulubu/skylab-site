@@ -49,11 +49,20 @@ test("a CMS that takes the request and never answers is given up on", async () =
   }
 });
 
-test("after a failure the content last read stands in, for an hour, and the failure is logged", async () => {
+// Runs body() with the clock in its hands.
+async function withClock(body) {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
   try {
+    await body((ms) => (now += ms));
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+test("after a failure the content last read stands in, for an hour, and the failure is logged", async () => {
+  await withClock(async (later) => {
     const answers = [
       () => Response.json(site("Eski")),
       () => new Response("", { status: 503 }),
@@ -64,14 +73,44 @@ test("after a failure the content last read stands in, for an hour, and the fail
     const read = siteContentReader(CMS, { fetchImpl: async () => answers.shift()() });
     assert.deepEqual(await read(), site("Eski"));
     assert.deepEqual(await read(), site("Eski"));
+    later(10_000);
     assert.deepEqual(await read(), site("Eski"));
     assert.equal(logged.length, 2);
+    later(10_000);
     assert.deepEqual(await read(), site("Yeni"));
-    now += 61 * 60_000;
+    later(61 * 60_000);
     await assert.rejects(read(), /answered 503/);
-  } finally {
-    Date.now = realNow;
-  }
+  });
+});
+
+test("for ten seconds after a failure no page waits for the CMS", async () => {
+  await withClock(async (later) => {
+    let asked = 0;
+    const answers = [
+      () => new Response("", { status: 503 }),
+      () => Response.json(site("Merhaba")),
+      () => new Response("", { status: 503 }),
+    ];
+    const read = siteContentReader(CMS, {
+      fetchImpl: async () => {
+        asked += 1;
+        return answers.shift()();
+      },
+    });
+    await assert.rejects(read(), /answered 503/);
+    later(9_000);
+    await assert.rejects(read(), /answered 503/);
+    assert.equal(asked, 1);
+    later(1_000);
+    assert.deepEqual(await read(), site("Merhaba"));
+    // The CMS fails again: the content just read, at once
+    assert.deepEqual(await read(), site("Merhaba"));
+    assert.equal(asked, 3);
+    later(9_000);
+    assert.deepEqual(await read(), site("Merhaba"));
+    assert.equal(asked, 3);
+    assert.equal(logged.length, 2);
+  });
 });
 
 test("the root layout's content goes through that read", () => {

@@ -71,11 +71,11 @@ The home page's server reads core without a sign-in (`src/lib/core-public.ts`; c
 
 The Board cards (Yönetim / Denetim) are not read from core: each shows the name, duty, photo and links the editor entered in the CMS (`board.management`, `board.supervision`).
 
-Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 3 seconds; requests that arrive together share one read. A failed read (no answer, a `429`, a `5xx`) is not kept: the last good answer stands in for up to an hour while core is asked again every 10 seconds, and with none the next visit asks again.
+Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 3 seconds; requests that arrive together share one read. After a failed read (no answer, a `429`, a `5xx`) core is asked again 10 seconds later; until it answers, the last good answer stands in for up to an hour, and with none the page shows what it shows without one.
 
 ## When the CMS does not answer
 
-The root layout reads the site's published content from the CMS for every page, `/bilet`, `/kapi`, `/sertifika` and `/ekran` included, though those show none of it. The read gives up after 3 seconds (`src/lib/cms-content.ts`) and the page opens anyway: with the content this server last read, for up to an hour, else with each block's default. Each failure is one `[cms] content could not be read` line in the server's log. `e2e/cms-outage.spec.mjs` guards it.
+The root layout reads the site's published content from the CMS for every page, `/bilet`, `/kapi`, `/sertifika` and `/ekran` included, though those show none of it. The read gives up after 3 seconds (`src/lib/cms-content.ts`) and the page opens anyway: with the content this server last read, for up to an hour, else with each block's default. After a failure the CMS is asked again 10 seconds later, and the pages until then do not wait for it. Each failed read is one `[cms] content could not be read` line in the server's log. `e2e/cms-outage.spec.mjs` guards it.
 
 ## Door check-in (`/kapi/[sessionId]`)
 

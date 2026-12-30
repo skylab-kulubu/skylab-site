@@ -101,15 +101,19 @@ const offline = () => {
 };
 const past = (name) => Response.json({ items: [{ id: name, name }] });
 
-test("a failed read is not kept: the next visitor asks core again", async () => {
+test("with no good answer yet, a failure is kept for ten seconds only", async () => {
   for (const [origin, failure] of [
     ["https://down.test", offline],
     ["https://busy.test", new Response("", { status: 503 })],
     ["https://limited.test", new Response("", { status: 429 })],
     ["https://odd.test", Response.json({})],
   ]) {
-    await withCore([failure, past("Söyleşi")], async ({ asked }) => {
+    await withCore([failure, past("Söyleşi")], async ({ later, asked }) => {
       assert.equal(await readPastEvents(origin), null);
+      later(9_000);
+      assert.equal(await readPastEvents(origin), null);
+      assert.equal(asked(), 1, "core is not asked by every visitor while it fails");
+      later(1_000);
       assert.equal((await readPastEvents(origin))?.[0].name, "Söyleşi", origin);
       assert.equal(asked(), 2);
     });
