@@ -56,6 +56,9 @@ function displayNow() {
   };
 }
 
+// How the CMS answers: "up", "down" (503) or "hang" (never). POST /__e2e/cms?mode=… changes it.
+let cms = "up";
+
 const seen = [];
 
 function json(res, status, body, extra = {}) {
@@ -135,6 +138,10 @@ const server = createServer(async (req, res) => {
     display = url.searchParams.get("mode");
     return json(res, 200, { display });
   }
+  if (path === "/__e2e/cms" && req.method === "POST") {
+    cms = url.searchParams.get("mode");
+    return json(res, 200, { cms });
+  }
   if (path === `/v1/attendance-displays/${fixtures.display}/current`) {
     if (display === "unknown") return json(res, 404, { status: 404, code: "not_found" });
     if (display === "off") return json(res, 404, { status: 404, code: "route_not_found" });
@@ -145,6 +152,8 @@ const server = createServer(async (req, res) => {
 
   // The CMS (inscribed): nothing published, so every block shows its default.
   if (path.startsWith("/api/cms/")) {
+    if (cms === "hang") return;
+    if (cms === "down") return json(res, 503, { status: 503 });
     if (/^\/api\/cms\/public\/[^/]+\/content\/all$/.test(path)) return json(res, 200, { pages: [], global: [] });
     if (path.startsWith("/api/cms/collections/")) return json(res, 200, []);
     return json(res, 404, { status: 404 });

@@ -71,7 +71,11 @@ The home page's server reads core without a sign-in (`src/lib/core-public.ts`; c
 
 The Board cards (Yönetim / Denetim) are not read from core: each shows the name, duty, photo and links the editor entered in the CMS (`board.management`, `board.supervision`).
 
-Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 3 seconds; requests that arrive together share one read.
+Core's public team routes share a budget of 120 requests a minute per client address and the site's server is one address: each roster and the past list are read at most once a minute (kept in memory) and every read gives up after 3 seconds; requests that arrive together share one read. After a failed read (no answer, a `429`, a `5xx`) core is asked again 10 seconds later; until it answers, the last good answer stands in for up to an hour, and with none the page shows what it shows without one.
+
+## When the CMS does not answer
+
+The root layout reads the site's published content from the CMS for every page, `/bilet`, `/kapi`, `/sertifika` and `/ekran` included, though those show none of it. The read gives up after 3 seconds (`src/lib/cms-content.ts`) and the page opens anyway: with the content this server last read, for up to an hour, else with each block's default. After a failure the CMS is asked again 10 seconds later, and the pages until then do not wait for it. Each failed read is one `[cms] content could not be read` line in the server's log. `e2e/cms-outage.spec.mjs` guards it.
 
 ## Door check-in (`/kapi/[sessionId]`)
 
@@ -109,6 +113,10 @@ The ticket a person gets in the "Biletin hazır" mail (ADR 0082 in skylab-kulubu
 - `noindex` and no Referer (next.config.ts), the key never logged and never shown back on an error.
 - After a turn, focus moves to the face in view and a polite live region says which face it is.
 - Core's origin is `API_BASE_URL` from the image build (`CORE_API_ORIGIN`), as for `/sertifika`. Locally, point `API_BASE_URL` at a core of your own (or a stand-in) and open `/bilet/<key>`.
+
+## Certificate verification (`/sertifika/[serial]`)
+
+The server asks core's `GET /v1/public/certificates/{serial}` as it asks for a ticket (`/bilet`): over `CORE_INTERNAL_URL` when set, with the visitor's address as `X-Forwarded-For`, since core limits its public certificate routes per client, and for 5 seconds at most. `404` is "Sertifika bulunamadı", anything else but a certificate "Doğrulama şu anda kullanılamıyor".
 
 ## Certificate PDF (`/sertifika/[serial].pdf`)
 
