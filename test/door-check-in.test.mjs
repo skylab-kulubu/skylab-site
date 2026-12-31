@@ -228,7 +228,7 @@ test("no ticket for the address: it is repeated and the guest is sent to the doo
   assert.doesNotMatch(message.detail, /https?:|form/i);
   assert.match(messageFor("no-ticket").detail, /^Bu e-posta adresi ile/);
   // With core's sign-up link under it, it says what comes after instead.
-  assert.match(messageFor("no-ticket", null, "a@b.c", null, true).detail, /Kayıt olduktan sonra ekrandaki QR kodu yeniden okutun\.$/);
+  assert.match(messageFor("no-ticket", null, "a@b.c", null, true).detail, /Kayıt olduktan sonra ekrandaki QR kodu yeniden okutun\. Olmazsa görevliye adınızı söyleyin\.$/);
 });
 
 test("the sign-up link is taken only as an https address", () => {
