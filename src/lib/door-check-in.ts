@@ -227,14 +227,16 @@ export function messageFor(
         detail: "Kayıt olurken kullandığınız e-posta adresini eksiksiz yazıp yeniden deneyin.",
       };
     // Core's sign-up link (registrationUrlFrom) comes while the Event takes
-    // registrations; without it door staff can still register the guest.
+    // registrations. A sign-up does not always bring a ticket (an external
+    // registration link, tickets sent by hand), so both answers name the
+    // door staff, who can register the guest.
     case "no-ticket":
       return {
         tone: "error",
         title: "Bu etkinlikte biletiniz yok",
         detail: `${email?.trim() || "Bu e-posta adresi"} ile bilet bulunamadı. ${
           canRegister
-            ? "Kayıt olduktan sonra ekrandaki QR kodu yeniden okutun."
+            ? "Kayıt olduktan sonra ekrandaki QR kodu yeniden okutun. Olmazsa görevliye adınızı söyleyin."
             : "Görevliye adınızı söyleyin; kaydınızı orada yapsın."
         }`,
       };

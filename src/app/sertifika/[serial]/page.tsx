@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import {
   Badge,
   Card,
@@ -11,11 +12,11 @@ import {
 } from "@skylab-kulubu/skylcn-ui";
 import { BadgeCheck, BadgeX, Download, House } from "lucide-react";
 import LinkButton from "@/components/skylcn/LinkButton";
-import { attendanceLine, type CertificateAttendance } from "@/lib/certificate-attendance";
-import { certificateLookupUrl } from "@/lib/certificate-lookup";
+import { attendanceLine } from "@/lib/certificate-attendance";
+import { certificateDate } from "@/lib/certificate-date";
+import { findCertificate, type CertificateLookup, type PublicCertificate } from "@/lib/certificate-lookup";
 import { certificatePdfPath } from "@/lib/certificate-pdf";
-import { SERIAL_PATTERN } from "@/lib/certificate-serial";
-import { coOrganizerNames, organizerName } from "@/lib/ticket-page";
+import { coOrganizerNames, organizerName, visitorAddress } from "@/lib/ticket-page";
 
 export const dynamic = "force-dynamic";
 
@@ -28,57 +29,6 @@ export const metadata: Metadata = {
     follow: false,
   },
 };
-
-type PublicCertificate = {
-  serial: string;
-  recipientName: string;
-  eventName: string;
-  ownerTeam: string;
-  // Who organized it, as core names it (left out by an older core).
-  organizerName?: string;
-  // The Co-organizer teams it was issued with (left out for none, for an
-  // older certificate and by an older core).
-  coOrganizerNames?: string;
-  status: "valid" | "revoked";
-  verifyUrl: string;
-  pdfUrl?: string;
-  issuedAt: string;
-  revokedAt?: string;
-  // The attendance it was issued on (left out for an older certificate and
-  // by an older core).
-  attendance?: CertificateAttendance;
-};
-
-type LookupResult =
-  | { kind: "found"; certificate: PublicCertificate }
-  | { kind: "not-found" }
-  | { kind: "unavailable" };
-
-async function findCertificate(serial: string): Promise<LookupResult> {
-  if (!SERIAL_PATTERN.test(serial)) return { kind: "not-found" };
-
-  try {
-    // CORE_API_ORIGIN is API_BASE_URL, written into the build by next.config.ts.
-    const response = await fetch(
-      certificateLookupUrl(process.env.CORE_API_ORIGIN, serial),
-      { cache: "no-store" },
-    );
-    if (response.status === 404) return { kind: "not-found" };
-    if (!response.ok) return { kind: "unavailable" };
-    return {
-      kind: "found",
-      certificate: (await response.json()) as PublicCertificate,
-    };
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
-
-function formattedDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" }).format(date);
-}
 
 function HomeButton({ label }: { label: string }) {
   return (
@@ -93,7 +43,7 @@ function EmptyState({
   result,
   serial,
 }: {
-  result: Exclude<LookupResult, { kind: "found" }>;
+  result: Exclude<CertificateLookup, { kind: "found" }>;
   serial: string;
 }) {
   const unavailable = result.kind === "unavailable";
@@ -132,7 +82,14 @@ export default async function CertificateVerificationPage({
   params: Promise<{ serial: string }>;
 }) {
   const { serial } = await params;
-  const result = await findCertificate(serial);
+  // CORE_API_ORIGIN is API_BASE_URL, written into the build by next.config.ts;
+  // CORE_INTERNAL_URL is read here at run time (Dokploy's environment).
+  const request = await headers();
+  const visitor = visitorAddress(request.get("x-forwarded-for"), request.get("x-real-ip"));
+  const result = await findCertificate(serial, process.env.CORE_API_ORIGIN, {
+    visitor,
+    coreInternalUrl: process.env.CORE_INTERNAL_URL,
+  });
 
   return result.kind !== "found" ? (
     <EmptyState result={result} serial={serial} />
@@ -153,9 +110,9 @@ function CertificateDetails({ certificate }: { certificate: PublicCertificate })
   const details: DescriptionItem[] = [
     { label: "Düzenleyen", value: organizerName(certificate.organizerName ?? "", certificate.ownerTeam ?? "") },
     ...(coOrganizers ? [{ label: "Ortak düzenleyen", value: coOrganizers }] : []),
-    { label: "Verilme tarihi", value: formattedDate(certificate.issuedAt) },
+    { label: "Verilme tarihi", value: certificateDate(certificate.issuedAt) },
     ...(!valid && certificate.revokedAt
-      ? [{ label: "İptal tarihi", value: formattedDate(certificate.revokedAt) }]
+      ? [{ label: "İptal tarihi", value: certificateDate(certificate.revokedAt) }]
       : []),
     ...(attendance ? [{ label: "Katılım", value: attendance }] : []),
     {

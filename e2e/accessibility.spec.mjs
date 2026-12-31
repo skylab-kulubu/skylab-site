@@ -2,8 +2,8 @@
 // in Chromium, on every page a visitor reaches and the states that matter (a wrong serial,
 // a guest with no registration at the door, a cancelled ticket, a 404).
 //
-// One theme: the site has no theme switch and is always dark, but for the attendance
-// display's own light one (/ekran?tema=acik); the skylcn-ui pages
+// One theme: the site has no theme switch and is always dark, but for the light one of the
+// two pages a projector shows (/ekran and /yarisma with ?tema=acik); the skylcn-ui pages
 // (/kapi, /sertifika, /bilet) fix data-theme="dark" (README, test/skylcn-scope.test.mjs).
 // Pages render with reduced motion, so content that animates in is all on screen when
 // axe reads it.
@@ -190,6 +190,61 @@ const PAGES = [
     name: "attendance display, unknown link",
     path: "/ekran/kisa",
     ready: (page) => visible(page.getByRole("heading", { name: "Ekran bağlantısı geçerli değil" })),
+  },
+  {
+    name: "live table",
+    path: `/yarisma/${fixtures.competition.live}`,
+    ready: (page) => visible(page.getByText("Canlı", { exact: true })),
+  },
+  {
+    name: "live table, light",
+    path: `/yarisma/${fixtures.competition.live}?tema=acik`,
+    ready: (page) => visible(page.getByText("Canlı", { exact: true })),
+  },
+  {
+    name: "live table without a score",
+    path: `/yarisma/${fixtures.competition.empty}`,
+    ready: (page) => visible(page.getByText("Henüz puan yok")),
+  },
+  {
+    name: "frozen table",
+    path: `/yarisma/${fixtures.competition.frozen}`,
+    ready: (page) => visible(page.getByText("Donmuş tablo")),
+  },
+  {
+    name: "frozen table, light",
+    path: `/yarisma/${fixtures.competition.frozen}?tema=acik`,
+    ready: (page) => visible(page.getByText("Donmuş tablo")),
+  },
+  {
+    name: "ended, result awaited",
+    path: `/yarisma/${fixtures.competition.ended}`,
+    ready: (page) => visible(page.getByText("Sonuç bekleniyor")),
+  },
+  {
+    name: "ended, result awaited, light",
+    path: `/yarisma/${fixtures.competition.ended}?tema=acik`,
+    ready: (page) => visible(page.getByText("Sonuç bekleniyor")),
+  },
+  {
+    name: "published result",
+    path: `/yarisma/${fixtures.competition.published}`,
+    ready: (page) => visible(page.getByText("İlan edilen sonuç")),
+  },
+  {
+    name: "published result, light",
+    path: `/yarisma/${fixtures.competition.published}?tema=acik`,
+    ready: (page) => visible(page.getByText("İlan edilen sonuç")),
+  },
+  {
+    name: "no table to show",
+    path: `/yarisma/${fixtures.competition.unknown}`,
+    ready: (page) => visible(page.getByRole("heading", { name: "Gösterilecek bir sonuç yok" })),
+  },
+  {
+    name: "series",
+    path: `/seri/${fixtures.series.slug}`,
+    ready: (page) => visible(page.getByRole("heading", { name: "Örnek Haftalık Yarışmalar" })),
   },
   {
     name: "404",
